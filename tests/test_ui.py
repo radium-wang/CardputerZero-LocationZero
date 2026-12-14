@@ -66,7 +66,13 @@ class Navigation(unittest.TestCase):
         tap(1)
         self.assertIsNone(a.editor)
         self.assertEqual(a.place, 1)
-        tap(8)  # 7 has no navigation binding
+        tap(8)  # 7: open delete confirmation
+        self.assertEqual(a.dialog, "delete")
+        self.assertFalse(a.confirm)
+        tap(46)  # C: select Delete
+        tap(28)  # Enter
+        self.assertIsNone(a.dialog)
+        self.assertEqual(a.places, PLACES)
         self.assertEqual(a.place, 1)
 
     def test_shortcuts(self):

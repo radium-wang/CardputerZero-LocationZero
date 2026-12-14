@@ -59,6 +59,17 @@ def editor_gallery():
     out.resize((1304, 704), Image.Resampling.NEAREST).save(ROOT / "docs" / "editor.png")
 
 
+def delete_gallery():
+    a = Demo()
+    out = Image.new("RGB", (652, 170), "#111519")
+    for key in ("right", "down"):
+        a.key(key)
+    out.paste(Screen(a).draw(), (0, 0))
+    a.key("7")
+    out.paste(Screen(a).draw(), (332, 0))
+    out.resize((1304, 340), Image.Resampling.NEAREST).save(ROOT / "docs" / "delete.png")
+
+
 def send(app, width):
     data = pack(Screen(app).draw(width))
     sys.stdout.buffer.write(struct.pack("<I", len(data)) + data)
@@ -70,6 +81,7 @@ if __name__ == "__main__":
         gallery(False)
         gallery(True)
         editor_gallery()
+        delete_gallery()
     else:
         app = Demo()
         width = 0
@@ -81,7 +93,10 @@ if __name__ == "__main__":
                 if key == "5":
                     assert app.editor is not None and app.editor.index == 1
                     assert app.places[1] == ["wasd 1", "wasd 1", -31.8, 120.9]
+                if key == "7":
+                    assert app.dialog == "delete" and not app.confirm
                 if key == "esc" and app.en:
+                    assert len(app.places) == 6 and app.active not in app.places
                     assert app.tab == 0 and app.state["location"] == (-31.8, 120.9)
                     print("Verified point name, order, and applied coordinates", file=sys.stderr)
             while True:

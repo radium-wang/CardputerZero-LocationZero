@@ -148,6 +148,8 @@ class Screen:
         labels = ["◂", "", "", action, "", tr("页签", "Tabs"), "▸"]
         if a.tab == 1 and a.place >= 0:
             labels[1:3] = [tr("新建", "New"), tr("编辑", "Edit")]
+            if not a.read_only:
+                labels[4] = tr("删除", "Delete")
         if a.drawer is not None:
             labels = ["◂", "", "", tr("进入", "Open"), "", "", ""]
         if a.tab == 3:
@@ -310,6 +312,28 @@ class Screen:
         )
         self.text(10, 125, self.tr(*hints[a.setting]), self.sub)
 
+    def delete_dialog(self):
+        a, tr = self.app, self.tr
+        point = a.places[a.place]
+        self.d.rectangle((0, 0, 299, 141), "#08151f")
+        self.d.rectangle((9, 7, 291, 137), self.bg, self.key)
+        self.text(21, 24, tr("删除这个点？", "Delete this point?"), self.key, 16)
+        self.text(279, 24, f"#{a.place + 1:02}", self.sub, 12, "rm")
+        self.text(21, 47, point[a.en], limit=257)
+        self.text(21, 65, f"{coordinate(point[2])}, {coordinate(point[3])}", self.sub)
+        hint = (
+            tr("删除后，手机仍使用当前模拟定位", "The simulated location will stay active")
+            if point is a.active
+            else tr("删除后无法撤销", "This cannot be undone")
+        )
+        self.text(21, 84, hint, self.sub)
+        for i, label in enumerate((tr("取消", "Cancel"), tr("删除", "Delete"))):
+            x = 21 + 133 * i
+            selected = i == a.confirm
+            color = "#ffae96" if i else self.key
+            self.d.rectangle((x, 100, x + 124, 126), color if selected else self.bg, color)
+            self.text(x + 62, 113, label, DARK if selected else color, 12, "mm")
+
     def modal(self):
         a, tr = self.app, self.tr
         forget = a.dialog == "unpair"
@@ -341,6 +365,8 @@ class Screen:
         a = self.app
         if a.editor:
             self.edit_point()
+        elif a.dialog == "delete":
+            self.delete_dialog()
         elif a.dialog:
             self.modal()
         else:

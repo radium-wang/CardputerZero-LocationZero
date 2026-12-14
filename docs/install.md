@@ -4,11 +4,11 @@
 
 ## 安装软件
 
-将 `locationzero_0.1.0-2_arm64.deb` 复制到 Zero，切换到所在目录。确认第一条命令显示 `arm64` 后继续。
+将 `locationzero_0.1.0-3_arm64.deb` 复制到 Zero，切换到所在目录。确认第一条命令显示 `arm64` 后继续。
 
 ```sh
 dpkg --print-architecture
-sudo apt install ./locationzero_0.1.0-2_arm64.deb
+sudo apt install ./locationzero_0.1.0-3_arm64.deb
 locationzero setup
 ```
 

@@ -28,6 +28,7 @@ MESSAGES = {
     "connect_first": ("请先在首页连接手机", "Connect on the Home tab first"),
     "cleared": ("已请求清除，若未恢复请重启手机", "Clear sent. Restart iPhone if needed"),
     "forgot": ("已取消配对，下次连接需重新信任", "Forgot iPhone. Trust again to connect"),
+    "delete_failed": ("删除失败，地点已保留", "Could not delete. Point kept"),
     "save_failed": ("未能保存语言设置", "Could not save the language"),
     "connect": ("请解锁手机，按提示选择「信任」", "Unlock iPhone and tap Trust if asked"),
     "set_location": ("正在设置模拟定位…", "Setting location…"),
@@ -92,7 +93,7 @@ class App:
         if state["location"] is None:
             self.active = None
         if operation == "status":
-            if not state["connected"] and self.dialog:
+            if not state["connected"] and self.dialog in ("clear", "unpair"):
                 self.dialog = None
                 self.note = "disconnected"
             return
@@ -145,10 +146,27 @@ class App:
         self.place = position
         self.editor = None
 
+    def delete_point(self):
+        # Only change the visible list after the local save succeeds. The live
+        # USB session keeps its own reference to the last applied point.
+        points = self.places.copy()
+        points.pop(self.place)
+        try:
+            save_points(self.points_file, points)
+        except OSError:
+            self.note = "delete_failed"
+            return
+        self.places = points
+        self.place = min(self.place, len(points) - 1)
+
     def accept(self):
         if self.dialog:
             action, self.dialog = self.dialog, None
-            if self.confirm:
+            if not self.confirm:
+                return
+            if action == "delete":
+                self.delete_point()
+            else:
                 self.schedule(action)
         elif self.tab == 0:
             if self.state["connected"]:
@@ -215,6 +233,12 @@ class App:
             self.edit(None)
         elif self.tab == 1 and key == "5" and self.place >= 0:
             self.edit(self.place)
+        elif self.tab == 1 and key == "7" and self.place >= 0:
+            if self.read_only:
+                self.note = "read_only"
+            else:
+                self.dialog = "delete"
+                self.confirm = False
         elif key == "tab":
             self.drawer = self.tab
         elif key == "esc":

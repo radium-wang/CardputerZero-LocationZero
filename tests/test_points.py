@@ -100,7 +100,7 @@ class Presets(unittest.TestCase):
         press(a, "tab", "1", "tab", *"r5j25", "tab", *"13j72", "enter")
         self.assertEqual(a.places[0][2:], [-5.25, 13.72])
         self.assertIsNone(a.drawer)
-        press(a, "7")
+        self.assertIsNone(a.dialog)
         self.assertEqual(a.place, 0)
         self.assertEqual(coordinate(0.00000001), "0.00000001")
 
@@ -141,6 +141,81 @@ class Presets(unittest.TestCase):
                 a.key(key)
             self.assertEqual(a.editor.values[0], PLACES[0][en])
         self.assertEqual(load_points(None), PLACES)
+
+
+class DeletePoint(unittest.TestCase):
+    def test_cancel_and_reopen_defaults_to_cancel(self):
+        a = press(App(), "right", "down")
+        with patch("app.save_points") as save:
+            for en in (False, True):
+                a.en = en
+                press(a, "7", "7")
+                self.assertEqual(a.dialog, "delete")
+                self.assertFalse(a.confirm)
+                self.assertEqual(len(pack(Screen(a).draw())), 108800)
+                press(a, "right", "esc")
+                self.assertIsNone(a.dialog)
+                press(a, "7", "enter")
+                self.assertIsNone(a.dialog)
+                self.assertEqual(a.place, 1)
+                self.assertEqual(a.places, PLACES)
+            save.assert_not_called()
+
+    def test_offline_delete_persists_only_selected_point_change(self):
+        config = ROOT / "language"
+        expected = PLACES[:1] + PLACES[2:]
+        with patch("pathlib.Path.read_text", side_effect=FileNotFoundError):
+            a = press(App(config), "right", "down", "7")
+        a.result("status", dict(a.state, error="no_device"))
+        self.assertEqual(a.dialog, "delete")
+        with patch("app.save_points") as save:
+            press(a, "right", "6")
+            save.assert_called_once_with(config.with_name("places.json"), expected)
+        self.assertEqual(a.places, expected)
+        self.assertEqual(a.place, 1)
+        self.assertIsNone(a.request)
+        with patch("pathlib.Path.read_text", return_value=json.dumps(expected)):
+            self.assertEqual(App(config).places, expected)
+
+    def test_delete_last_and_empty_list(self):
+        a = press(App(), "right", "up", "7")
+        self.assertEqual(a.place, -1)
+        self.assertIsNone(a.dialog)
+        a.key("up")
+        for remaining in reversed(range(len(PLACES))):
+            press(a, "7", "right", "enter")
+            self.assertEqual(a.place, remaining - 1)
+            self.assertEqual(a.places, PLACES[:remaining])
+        self.assertEqual(len(pack(Screen(a).draw())), 108800)
+        press(a, "7", "enter")
+        self.assertIsNone(a.dialog)
+        self.assertEqual(a.editor.values[1], "1")
+        fill(a, number="1")
+        self.assertEqual(a.place, 0)
+
+    def test_delete_active_does_not_change_phone(self):
+        a = press(Demo(), "enter", "enter", "enter", "right")
+        active, state = a.active, a.state.copy()
+        with patch.object(a, "schedule") as schedule:
+            press(a, "7", "right", "enter")
+            schedule.assert_not_called()
+        self.assertEqual(a.places, PLACES[1:])
+        self.assertIs(a.active, active)
+        self.assertEqual(a.state, state)
+
+    def test_delete_failure_keeps_original(self):
+        a = press(App(), "right", "down")
+        with patch("app.save_points", side_effect=OSError):
+            press(a, "7", "right", "enter")
+        self.assertEqual(a.note, "delete_failed")
+        self.assertEqual(a.place, 1)
+        self.assertEqual(a.places, PLACES)
+        a.read_only = True
+        with patch("app.save_points") as save:
+            a.key("7")
+            self.assertEqual(a.note, "read_only")
+            self.assertIsNone(a.dialog)
+            save.assert_not_called()
 
 
 if __name__ == "__main__":
