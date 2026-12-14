@@ -1,0 +1,47 @@
+#!/bin/sh
+set -eu
+
+if [ "$(id -u)" = 0 ]; then
+    echo 'Use your regular APPLaunch account without sudo.' >&2
+    exit 1
+fi
+umask 077
+app=/usr/lib/locationzero
+env_dir=${HOME:?}/.local/share/locationzero/venv
+python=/usr/bin/python3
+if [ -x "$env_dir/bin/pymobiledevice3" ]; then
+    python="$env_dir/bin/python"
+fi
+
+case "${1-}" in
+    setup)
+        echo 'Installing the iPhone backend into your own Python environment.'
+        if [ ! -x "$env_dir/bin/pip" ]; then
+            /usr/bin/python3 -I -m venv --system-site-packages "$env_dir"
+        fi
+        "$env_dir/bin/python" -I -m pip install --disable-pip-version-check \
+            --prefer-binary --no-cache-dir 'pymobiledevice3==11.77.0'
+        "$env_dir/bin/python" -I -c '
+from PIL import Image, _imagingft
+from pymobiledevice3.remote.userspace_tunnel import TunnelProvider, UserspaceRsdTunnel
+from pymobiledevice3.services.dvt.instruments.location_simulation import LocationSimulation
+from pymobiledevice3.services.mobile_image_mounter import auto_mount
+'
+        echo 'Ready. Connect one unlocked iPhone and run locationzero mount.'
+        ;;
+    mount)
+        echo 'Connect only one unlocked iPhone. Developer image preparation may download files.'
+        if [ ! -x "$env_dir/bin/pymobiledevice3" ]; then
+            echo 'Run locationzero setup first.' >&2
+            exit 1
+        fi
+        exec "$python" -I "$app/mount.py"
+        ;;
+    help|-h|--help)
+        echo 'Usage: locationzero [setup|mount|help]'
+        echo 'Open the LCD app, install the USB backend, or mount developer services.'
+        ;;
+    *)
+        exec "$python" -Es "$app/applaunch.py" "$@"
+        ;;
+esac

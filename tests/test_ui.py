@@ -1,0 +1,195 @@
+"""Regression tests for key mappings, navigation, confirmations and the 320×170 output."""
+
+import sys
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from unittest.mock import Mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "device"))
+sys.path.insert(0, str(ROOT / "simulator"))
+from app import EMPTY, PLACES, App
+from applaunch import Input, Worker
+from demo import Demo
+from display import CENTERS, THEMES, Screen, pack, slide
+from PIL import Image
+
+
+def play(app, *keys):
+    for key in keys:
+        app.key(key)
+    return app
+
+
+class Navigation(unittest.TestCase):
+    def test_keyboard(self):
+        a = Demo()
+        controls = Input(a)
+        for code in (7, 15, 45, 28, 45, 28):
+            self.assertFalse(controls.event(code, 1, 0))
+        self.assertEqual(a.tab, 0)
+        self.assertEqual(a.state["location"], tuple(PLACES[1][2:]))
+        controls.event(46, 1, 0)
+        self.assertEqual(a.tab, 1)
+        controls.event(1, 1, 1)
+        self.assertFalse(controls.event(1, 0, 1.4))
+        self.assertEqual(a.tab, 0)
+        controls.event(44, 1, 2)
+        controls.event(1, 1, 3)
+        self.assertFalse(controls.held(3.74))
+        self.assertTrue(controls.held(3.75))
+        self.assertTrue(controls.event(1, 0, 3.8))
+        self.assertEqual(a.tab, 3)
+
+    def test_shortcuts(self):
+        a, b = Demo(), Demo()
+        for digit, other in zip(
+            "68967693857364569",
+            (
+                "enter",
+                "tab",
+                "right",
+                "enter",
+                "down",
+                "enter",
+                "right",
+                "left",
+                "tab",
+                "up",
+                "down",
+                "left",
+                "enter",
+                "esc",
+                "up",
+                "enter",
+                "right",
+            ),
+        ):
+            a.key(digit)
+            b.key(other)
+            self.assertEqual(vars(a), vars(b))
+
+    def test_drawer_and_back(self):
+        a = play(Demo(), "9", "tab", "down")
+        self.assertEqual(a.tab, 2)
+        self.assertIsNotNone(a.drawer)
+        play(a, "esc")
+        self.assertEqual(a.tab, 1)
+        self.assertIsNone(a.drawer)
+        play(a, "tab", "down", "enter", "enter")
+        self.assertEqual(a.tab, 2)
+        self.assertIsNone(a.request)
+        a.key("esc")
+        self.assertEqual(a.tab, 0)
+
+    def test_language(self):
+        config = Mock()
+        config.read_bytes.return_value = b"zh"
+        a = play(App(config), "left", "up", "enter")
+        self.assertTrue(a.en)
+        config.write_bytes.assert_called_once_with(b"en")
+        config.read_bytes.return_value = b"en"
+        self.assertTrue(App(config).en)
+        play(a, "6")
+        self.assertFalse(a.en)
+
+    def test_forget_is_guarded(self):
+        a = play(Demo(), "6", "6", "6", "3", "7", "6")
+        self.assertEqual(a.note, "clear_first")
+        self.assertIsNone(a.dialog)
+        play(a, "5", "6", "6")
+        self.assertTrue(a.state["location"])
+        play(a, "6", "right", "esc")
+        self.assertTrue(a.state["location"])
+        play(a, "6", "right", "6")
+        self.assertEqual(a.note, "cleared")
+        self.assertIsNone(a.state["location"])
+        play(a, "7", "6", "6")
+        self.assertTrue(a.state["connected"])
+        play(a, "6", "7", "6")
+        self.assertFalse(a.state["connected"])
+        self.assertEqual(a.note, "forgot")
+
+    def test_no_device(self):
+        a = play(App(), "9", "6")
+        self.assertIsNone(a.request)
+        self.assertEqual(a.note, "connect_first")
+        b = play(Demo(), "enter", "left", "down", "enter", "right")
+        b.result("status", dict(EMPTY, error="no_device"))
+        self.assertIsNone(b.dialog)
+        b.key("enter")
+        self.assertIsNone(b.request)
+
+    def test_all_presets(self):
+        for n, (_, _, lat, lon) in enumerate(PLACES):
+            a = play(Demo(), "6", "6", *(["7"] * n), "6")
+            self.assertEqual(a.state["location"], (lat, lon))
+            self.assertEqual(a.tab, 0)
+
+    def test_background_status(self):
+        a = App()
+        phone = Mock()
+        phone.status.return_value = EMPTY.copy()
+        phone.connect.return_value = dict(EMPTY, connected=True)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            w = Worker(a, phone, pool)
+            w.update(0)
+            a.key("6")
+            a.key("6")
+            w.future.result(timeout=2)
+            w.update(1)
+            w.future.result(timeout=2)
+            w.update(2)
+            self.assertTrue(a.state["connected"])
+            phone.connect.assert_called_once()
+            self.assertEqual(a.busy, "")
+
+
+class Display(unittest.TestCase):
+    def test_rail_and_shortcuts(self):
+        self.assertEqual(CENTERS[1:-1], (48, 104, 160, 216, 272))
+        for lang in [True, False]:
+            for tab in range(4):
+                a = App()
+                a.en = lang
+                a.tab = tab
+                image = Screen(a).draw()
+                bg, key, _, _, _ = THEMES[tab]
+                self.assertEqual(image.size, (320, 170))
+                self.assertEqual(len(pack(image)), 108800)
+                self.assertEqual(
+                    image.getpixel((300, 5 + 41 * tab)),
+                    Image.new("RGB", (1, 1), key).getpixel((0, 0)),
+                )
+                self.assertEqual(
+                    image.getpixel((77, 150)), Image.new("RGB", (1, 1), bg).getpixel((0, 0))
+                )
+                if tab == 3:
+                    self.assertEqual(
+                        image.crop((300, 166, 320, 170)).getcolors(), [(80, image.getpixel((0, 0)))]
+                    )
+                a.key("tab")
+                width = 0
+                for _ in range(14):
+                    width = slide(width, a)
+                    self.assertLessEqual(width, 72)
+                self.assertEqual(width, 72)
+                self.assertEqual(
+                    Screen(a).draw().getpixel((248, 5 + 41 * tab)),
+                    image.getpixel((300, 5 + 41 * tab)),
+                )
+                a.key("tab")
+                for _ in range(14):
+                    width = slide(width, a)
+                self.assertEqual(width, 0)
+
+    def test_rgb565(self):
+        self.assertEqual(
+            pack(Image.frombytes("RGB", (3, 1), bytes([255, 0, 0, 0, 255, 0, 0, 0, 255]))),
+            bytes([0, 248, 224, 7, 31, 0]),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

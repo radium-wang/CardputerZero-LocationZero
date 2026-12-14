@@ -1,0 +1,47 @@
+# Location Zero
+
+在 Cardputer Zero 上用 USB 连接一部 iPhone，从预设列表选择模拟位置。适用于 Raspberry Pi CM0、Debian 13 ARM64 和 APPLaunch。首版针对 iOS 17.4 及以上系统开发，尚未在 Zero 与 iPhone 之间实测。
+
+![中文模拟界面。左上为设备首页，右上为预设选点，左下为地图占位页，右下为设置。](docs/zh.png)
+
+[English screens](docs/en.png) · [安装步骤](docs/install.md) · [配对、开发者模式和恢复定位](docs/usb.md)
+
+## 操作
+
+1. 按安装说明准备依赖和开发者镜像。USB Switch 切到 Host，使用左侧 USB 数据口连接解锁的 iPhone。在首页按 Enter 或 6 连接。首次配对需要在 iPhone 上确认信任。
+2. 连接后再按 Enter 进入选点页。上下挑选地点，按 Enter 应用并回到首页。首页显示型号、系统版本和本次模拟的地点及坐标，不读取手机的实时 GPS。保持 USB 连接和应用运行。
+3. 设置页可以清除定位、取消当前手机与 Zero 的配对，或切换中英文。前两项需要二次确认，默认选中「取消」。模拟中需先清除定位才能取消配对。界面语言保存在当前账户的配置目录。
+4. 清除定位会请求 iPhone 停止模拟。请在手机地图中确认，若未恢复则重启手机。正常退出时也会尝试停止本次模拟。
+
+预设是六个示例点，见 [places.json](device/places.json)。每行依次是中文名、英文名、纬度和经度。加入新的汉字后需要重新生成字体。地图选点页只显示文字和小狗图，不加载地图或瓦片。
+
+| 物理键 | 数字快捷键 | 操作 |
+| --- | --- | --- |
+| ← / → 或 Z / C | 3 / 9 | 上一页、下一页 |
+| ↑ / ↓ 或 F / X | 5 / 7 | 移动焦点，或在确认框内切换选项 |
+| Enter | 6 | 执行当前操作或确认选择 |
+| Tab | 8 | 展开、收起右侧标签。展开时用方向键预览页面，Enter 进入 |
+| 短按 Esc | 4 | 取消对话框、返回展开前的页面，或回首页 |
+| 长按 Esc 约 0.75 秒 | | 退出应用。若正在和手机通信，需等待当前操作收尾 |
+
+底部提示按官方 [Store 快捷键源码](https://github.com/CardputerZero/Store/blob/main/main/ui/appstore_shortcut_bar.cpp#L13-L64) 的 4–8 键坐标对齐。3、9 是两端的额外翻页键。9 的提示在设置页为右侧标签让位，按键仍可用。标签展开时覆盖右侧提示。
+
+## 在 Mac 上试用
+
+Apple Silicon Mac 上双击 [simulator/Run.command](simulator/Run.command)。按三次 Enter 可演示连接、选点和应用。模拟器只用内存中的示例手机，不会连接真机或写入偏好设置。
+
+启动器使用 Xcode Command Line Tools、Homebrew SDL2、Python 3 和 Pillow。可直接复用 Controller Bridge 的模拟器缓存与 Python 依赖。独立使用时请安装 Pillow，并将环境变量 `LZ_EMULATOR_APP` 指向解压后的 [官方模拟器](https://github.com/CardputerZero/Emulator/releases/tag/dev-20260604-143818-b3b5b12) 应用路径。
+
+## 构建和离线验证
+
+在仓库根目录、装有 Pillow 的 Python 3.13 或更高版本环境中执行以下命令。构建包本身只需 Python 标准库。
+
+```sh
+python3 -m unittest discover -s tests
+python3 simulator/demo.py --gallery
+python3 packaging/build-deb.py
+```
+
+安装包生成在 `dist/`。USB 后端由 `locationzero setup` 单独安装，首次运行还需要准备开发者镜像。用 `./simulator/Run.command --test` 在 Mac 模拟器执行按键测试。
+
+显示和模拟器代码复用了 Controller Bridge 的 MIT 授权实现，见 [LICENSE](LICENSE)。小狗图片由用户提供。像素字库来自 [Fusion Pixel 12px proportional](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10)，许可见 [font-license.txt](device/font-license.txt)。用装有 fontTools 和 Brotli 的 Python 运行 `python3 simulator/subset.py <官方简繁多语言的 ttf.woff2 压缩包路径>` 可重建字库。

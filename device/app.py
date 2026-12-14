@@ -1,0 +1,165 @@
+"""Shared LCD and simulator controller. Device I/O runs outside of the input loop."""
+
+import json
+import os
+from pathlib import Path
+
+PLACES = json.loads(Path(__file__).with_name("places.json").read_text(encoding="utf-8"))
+TABS = (("首页", "Home"), ("选点", "Places"), ("地图选点", "Map"), ("设置", "Settings"))
+OPTIONS = (
+    ("清除定位", "Clear location"),
+    ("清除手机配对", "Forget iPhone"),
+    ("界面语言", "Language"),
+)
+MESSAGES = {
+    "no_device": ("请用数据线连接 iPhone", "Connect your iPhone via USB"),
+    "multiple": ("请只连接一部手机", "Connect only one iPhone"),
+    "changed": ("手机已更换，请重新连接", "Phone changed. Connect again"),
+    "trust": ("请解锁手机并选择「信任」", "Unlock iPhone and tap Trust"),
+    "developer": ("检查开发者模式和开发者镜像", "Check Developer Mode and DDI"),
+    "unsupported": ("需使用 iOS 17.4 或更高版本", "Requires iOS 17.4 or later"),
+    "dependency": ("请先运行 locationzero setup", "Run locationzero setup first"),
+    "timeout": ("操作超时，请重新连接", "Timed out. Reconnect iPhone"),
+    "disconnected": ("连接已断开，请重新连接", "Disconnected. Reconnect iPhone"),
+    "failed": ("操作失败，请检查连接和开发者模式", "Check USB and Developer Mode"),
+    "invalid": ("坐标无效", "Invalid coordinates"),
+    "clear_first": ("请先清除模拟定位", "Clear the simulation first"),
+    "connect_first": ("请先在首页连接手机", "Connect on the Home tab first"),
+    "cleared": ("已请求清除，若未恢复请重启手机", "Clear sent. Restart iPhone if needed"),
+    "forgot": ("已取消配对，下次连接需重新信任", "Forgot iPhone. Trust again to connect"),
+    "save_failed": ("未能保存语言设置", "Could not save the language"),
+    "connect": ("请解锁手机，按提示选择「信任」", "Unlock iPhone and tap Trust if asked"),
+    "set_location": ("正在设置模拟定位…", "Setting location…"),
+    "clear": ("正在清除模拟定位…", "Clearing location…"),
+    "unpair": ("正在取消手机配对…", "Forgetting iPhone…"),
+}
+EMPTY = {"connected": False, "model": "", "ios": "", "location": None, "error": ""}
+
+
+def preferences():
+    return (
+        Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "locationzero/language"
+    )
+
+
+class App:
+    def __init__(self, config=None):
+        self.config = config
+        self.en = False
+        if config:
+            try:
+                self.en = config.read_bytes().strip() == b"en"
+            except OSError:
+                pass
+        self.tab = self.place = self.setting = 0
+        self.drawer = None
+        self.dialog = None
+        self.confirm = False
+        self.state = EMPTY.copy()
+        self.busy = self.note = ""
+        self.request = None
+
+    def tr(self, zh, en):
+        return en if self.en else zh
+
+    def toggle_language(self):
+        self.en = not self.en
+        if self.config:
+            try:
+                self.config.parent.mkdir(parents=True, exist_ok=True)
+                self.config.write_bytes(b"en" if self.en else b"zh")
+            except OSError:
+                self.note = "save_failed"
+
+    def schedule(self, operation, *args):
+        self.request = (operation, args)
+        self.busy = operation
+
+    def result(self, operation, state):
+        self.state = state
+        if operation == "status":
+            if not state["connected"] and self.dialog:
+                self.dialog = None
+                self.note = "disconnected"
+            return
+        self.busy = ""
+        self.note = state["error"]
+        if self.note:
+            return
+        if operation == "set_location":
+            self.tab = 0
+        elif operation == "clear":
+            self.note = "cleared"
+        elif operation == "unpair":
+            self.note = "forgot"
+
+    def switch(self, tab):
+        self.tab = tab % len(TABS)
+        self.note = ""
+
+    def accept(self):
+        if self.dialog:
+            action, self.dialog = self.dialog, None
+            if self.confirm:
+                self.schedule(action)
+        elif self.tab == 0:
+            if self.state["connected"]:
+                self.switch(1)
+            else:
+                self.schedule("connect")
+        elif self.tab == 3 and self.setting == 2:
+            self.toggle_language()
+        elif self.tab in (1, 3):
+            if not self.state["connected"]:
+                self.note = "connect_first"
+            elif self.tab == 1:
+                self.schedule("set_location", *PLACES[self.place][2:])
+            elif self.setting == 1 and self.state["location"] is not None:
+                self.note = "clear_first"
+            else:
+                self.dialog = ("clear", "unpair")[self.setting]
+                self.confirm = False
+
+    def key(self, key):
+        # 3 and 9 continue the official five-slot navbar at its outer edges.
+        key = {
+            "3": "prev",
+            "4": "esc",
+            "5": "up",
+            "6": "enter",
+            "7": "down",
+            "8": "tab",
+            "9": "next",
+        }.get(key, key)
+        if self.busy:
+            return
+        self.note = ""
+        step = -1 if key in ("up", "left", "prev") else 1
+        if self.dialog:
+            if key == "esc":
+                self.dialog = None
+            elif key in ("up", "down", "left", "right"):
+                self.confirm = not self.confirm
+            elif key == "enter":
+                self.accept()
+        elif self.drawer is not None:
+            if key == "esc":
+                self.switch(self.drawer)
+                self.drawer = None
+            elif key in ("tab", "enter"):
+                self.drawer = None
+            elif key in ("up", "down", "left", "right", "prev", "next"):
+                self.switch(self.tab + step)
+        elif key == "tab":
+            self.drawer = self.tab
+        elif key == "esc":
+            self.switch(0)
+        elif key in ("prev", "next", "left", "right"):
+            self.switch(self.tab + step)
+        elif key in ("up", "down"):
+            if self.tab == 1:
+                self.place = (self.place + step) % len(PLACES)
+            elif self.tab == 3:
+                self.setting = (self.setting + step) % len(OPTIONS)
+        elif key == "enter":
+            self.accept()

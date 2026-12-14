@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Location Zero
+Comment=Test preset iPhone locations over USB
+Exec=/usr/bin/locationzero
+Icon=share/images/locationzero.png
+Terminal=false
+Sysplause=false

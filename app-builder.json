@@ -1,0 +1,29 @@
+{
+  "package_name": "locationzero",
+  "version": "0.1.0-1",
+  "app_name": "Location Zero",
+  "bin_name": "locationzero",
+  "description": "USB iPhone location simulator for Cardputer Zero",
+  "store": {
+    "summary": "Connect an iPhone over USB and test preset locations on Cardputer Zero.",
+    "description": "Choose a saved location on the 320 × 170 LCD. Clear the simulation or forget the connected phone in Settings. The map page is a placeholder. A separate setup command installs the USB backend. Initial setup and developer image preparation require network access.",
+    "categories": ["System Tools", "Hardware & IoT"],
+    "icon": "device/icon.png",
+    "author": { "github": "radium-wang", "display_name": "Radium Wang" },
+    "permissions": {
+      "camera": false,
+      "microphone": false,
+      "imu": false,
+      "network": true,
+      "additional_hardware": true,
+      "background_service": false,
+      "external_display": false
+    },
+    "locales": {
+      "zh-CN": {
+        "title": "Location Zero",
+        "summary": "在 Cardputer Zero 上通过 USB 连接 iPhone，用预设地点测试定位。"
+      }
+    }
+  }
+}
