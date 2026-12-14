@@ -16,13 +16,13 @@
       "imu": false,
       "network": true,
       "additional_hardware": true,
-      "background_service": false,
+      "background_service": true,
       "external_display": false
     },
     "locales": {
       "zh-CN": {
         "title": "Location Zero",
-        "summary": "在 Cardputer Zero 上通过 USB 连接 iPhone，新建、编辑和应用预设地点。"
+        "summary": "通过 USB 连接 iPhone，新建、编辑和应用预设地点。首次打开时在后台下载通信组件。"
       }
     }
   }

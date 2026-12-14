@@ -72,6 +72,8 @@ class PackageTest(unittest.TestCase):
                 self.assertEqual(installed[app + source.name][0], source.read_bytes())
         self.assertEqual(installed[app + "mount.py"][0], (PACK / "mount.py").read_bytes())
         unit = "usr/lib/systemd/user/locationzero-setup.service"
+        self.assertTrue(manifest["store"]["permissions"]["background_service"])
+        self.assertTrue(manifest["store"]["permissions"]["network"])
         self.assertEqual(
             installed[unit], ((PACK / "locationzero-setup.service").read_bytes(), 0o644)
         )
