@@ -3,8 +3,9 @@
 from functools import lru_cache
 from pathlib import Path
 
-from app import MESSAGES, OPTIONS, PLACES, TABS
+from app import MESSAGES, OPTIONS, TABS
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
+from places import FIELDS, coordinate
 
 BASE = Path(__file__).resolve().parent
 INK, DARK = "#fff5de", "#15271f"
@@ -136,40 +137,23 @@ class Screen:
     def shortcuts(self):
         a = self.app
         tr = self.tr
+        if a.busy or a.editor:
+            return
         action = (
             tr("选点", "Places") if a.state["connected"] else tr("连接", "Link"),
-            tr("应用", "Set"),
+            tr("应用", "Set") if a.place >= 0 else tr("新建", "New"),
             "",
             tr("选择", "Select"),
         )[a.tab]
-        choices = a.tab in (1, 3)
-        back = tr("返回", "Back") if a.tab else ""
-        labels = [
-            "◂",
-            back,
-            "↑" if choices else "",
-            action,
-            "↓" if choices else "",
-            tr("页签", "Tabs"),
-            "▸",
-        ]
+        labels = ["◂", "", "", action, "", tr("页签", "Tabs"), "▸"]
+        if a.tab == 1 and a.place >= 0:
+            labels[1:3] = [tr("新建", "New"), tr("编辑", "Edit")]
         if a.drawer is not None:
-            labels = [
-                "◂",
-                tr("返回", "Back"),
-                "↑",
-                tr("进入", "Open"),
-                "↓",
-                tr("收起", "Close"),
-                "▸",
-            ]
-        # The last shortcut is optional. Keep the full-height rail unobstructed.
+            labels = ["◂", "", "", tr("进入", "Open"), "", "", ""]
         if a.tab == 3:
             labels[-1] = ""
         if a.dialog:
-            labels = ["", tr("返回", "Back"), "←", tr("确认", "OK"), "→", "", ""]
-        if a.busy:
-            labels = ["", "", "", "…", "", "", ""]
+            labels = ["", "", "", tr("确认", "OK"), "", "", ""]
         for number, (x, label) in enumerate(zip(CENTERS, labels), 3):
             if label:
                 self.text(x, 151, label, self.sub, 10, "mm")
@@ -189,10 +173,10 @@ class Screen:
             self.text(87, 64, "iOS " + s["ios"] + "  ·  USB", self.sub)
             loc = s["location"]
             if loc is not None:
-                point = next((v for v in PLACES if tuple(v[2:]) == tuple(loc)), None)
+                point = a.active
                 name = point[a.en] if point else tr("自定坐标", "Custom")
                 self.text(87, 91, tr("模拟 · ", "Sim · ") + name, self.key, limit=206)
-                self.text(87, 111, f"{loc[0]:.5f}, {loc[1]:.5f}")
+                self.text(87, 111, f"{coordinate(loc[0])}, {coordinate(loc[1])}")
             else:
                 self.text(87, 91, tr("当前定位", "Location"), self.key)
                 self.text(87, 111, tr("本次尚未模拟", "No simulation in this session"))
@@ -211,22 +195,92 @@ class Screen:
 
     def places(self):
         a = self.app
-        self.text(10, 14, self.tr("预设选点", "Preset locations"), self.key)
-        self.text(289, 14, f"{a.place + 1:02} / {len(PLACES):02}", self.sub, 12, "rm")
-        first = min(max(a.place - 1, 0), max(0, len(PLACES) - 4))
-        for i, place in enumerate(PLACES[first : first + 4], first):
-            y = 39 + 22 * (i - first)
+        self.text(10, 13, self.tr("预设选点", "Preset locations"), self.key)
+        count = len(a.places)
+        current = f"{a.place + 1:02}" if a.place >= 0 else "+"
+        self.text(289, 13, f"{current} / {count:02}", self.sub, 12, "rm")
+        first = min(max(a.place - 1, 0), max(0, count - 3))
+        for row, i in enumerate([-1, *range(first, min(first + 3, count))]):
+            y = 36 + 22 * row
             active = a.place == i
             if active:
                 self.d.rectangle((8, y - 10, 289, y + 9), self.key)
             fg = DARK if active else INK
+            if i == -1:
+                self.text(18, y, "+", DARK if active else self.key)
+                self.text(43, y, self.tr("新建点", "New point"), DARK if active else self.key)
+                continue
+            place = a.places[i]
             self.text(15, y, f"{i + 1:02}", fg if active else self.sub)
-            self.text(43, y, place[a.en], fg, limit=180)
-            if a.state["location"] == tuple(place[2:]):
+            self.text(43, y, place[a.en], fg, limit=184 if a.active is place else 235)
+            if a.active is place:
                 self.text(280, y, self.tr("使用中", "Active"), fg if active else self.key, 12, "rm")
-        lat, lon = PLACES[a.place][2:]
-        marker(self.d, 11, 119)
-        self.text(31, 125, f"{lat:.5f}, {lon:.5f}", self.key)
+        if a.place >= 0:
+            lat, lon = a.places[a.place][2:]
+            marker(self.d, 11, 121)
+            self.text(31, 127, f"{coordinate(lat)}, {coordinate(lon)}", self.key)
+        else:
+            self.text(
+                11,
+                127,
+                self.tr("输入名称、序号和经纬度", "Enter name, position and coordinates"),
+                self.sub,
+            )
+
+    def edit_point(self):
+        e = self.app.editor
+        tr = self.tr
+        self.text(
+            10,
+            13,
+            tr("新建点", "New point") if e.index is None else tr("编辑点", "Edit point"),
+            self.key,
+        )
+        self.text(289, 13, f"{e.field + 1} / 4", self.sub, 12, "rm")
+        for i, (label, value) in enumerate(zip(FIELDS, e.values)):
+            y = 37 + i * 23
+            focused = i == e.field
+            color = DARK if focused else INK
+            if focused:
+                self.d.rectangle((8, y - 10, 289, y + 10), self.key)
+            self.text(16, y, label[self.app.en], DARK if focused else self.sub)
+            if not value:
+                self.text(93, y, "...", self.bg if focused else self.sub)
+            else:
+                f = font(12)
+                x = 91
+                if focused and e.selected:
+                    self.d.rectangle(
+                        (x - 2, y - 8, min(287, x + round(f.getlength(value)) + 1), y + 8), self.bg
+                    )
+                    color = INK
+                if focused and not e.selected:
+                    start = 0
+                    while f.getlength(value[start : e.cursor]) > 193:
+                        start += 1
+                    self.text(x, y, value[start:], color, limit=196)
+                    caret = x + round(f.getlength(value[start : e.cursor]))
+                    self.d.line((caret, y - 7, caret, y + 7), DARK)
+                else:
+                    self.text(x, y, value, color, limit=196)
+        hints = (
+            ("英文、数字和空格", "Letters, numbers and spaces"),
+            (f"序号范围 1 - {e.last}", f"Position 1 - {e.last}"),
+            ("纬度 -90 到 90", "Latitude -90 to 90"),
+            ("经度 -180 到 180", "Longitude -180 to 180"),
+        )
+        self.text(10, 129, tr(*(e.error or hints[e.field])), "#ffbb88" if e.error else self.sub)
+        self.text(10, 157, "Tab " + tr("换项", "Next"), self.sub)
+        if e.field >= 2:
+            self.text(143, 157, "J  .    R  -", self.sub, 12, "mm")
+        self.text(
+            289,
+            157,
+            "Enter " + (tr("保存", "Save") if e.field == 3 else tr("下一项", "Next")),
+            self.key,
+            12,
+            "rm",
+        )
 
     def map_page(self):
         self.text(10, 14, self.tr(*TABS[2]), self.key)
@@ -285,7 +339,9 @@ class Screen:
 
     def draw(self, width=None):
         a = self.app
-        if a.dialog:
+        if a.editor:
+            self.edit_point()
+        elif a.dialog:
             self.modal()
         else:
             (self.home, self.places, self.map_page, self.settings)[a.tab]()

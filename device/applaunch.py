@@ -20,21 +20,19 @@ KEYS = {
     15: "tab",
     109: "tab",
     28: "enter",
-    57: "enter",
+    14: "backspace",
+    57: " ",
     103: "up",
     108: "down",
     105: "left",
     106: "right",
-    33: "up",
-    45: "down",
-    44: "left",
-    46: "right",
-    17: "up",
-    31: "down",
-    30: "left",
-    32: "right",
-    **{i + 1: str(i) for i in range(3, 10)},
+    **dict(enumerate("1234567890-=", 2)),
+    **dict(enumerate("qwertyuiop[]", 16)),
+    **dict(enumerate("asdfghjkl;'`", 30)),
+    **dict(enumerate("\\zxcvbnm,./", 43)),
 }
+SHIFT = str.maketrans("1234567890-=[];',./`\\", '!@#$%^&*()_+{}:"<>?~|')
+MODIFIERS = (42, 54, 58)  # Left shift, right shift and caps lock.
 
 
 class Input:
@@ -44,11 +42,22 @@ class Input:
 
     def __init__(self, app):
         self.app = app
+        self.shift = set()
+        self.caps = False
 
     def held(self, now):
         return self.esc is not None and now - self.esc >= HOLD
 
     def event(self, code, value, now):
+        if code in MODIFIERS:
+            if code == 58:
+                if value == 1:
+                    self.caps = not self.caps
+            elif value:
+                self.shift.add(code)
+            else:
+                self.shift.discard(code)
+            return False
         key = KEYS.get(code)
         if key == "esc":
             if value == 1 and self.esc is None:
@@ -58,8 +67,19 @@ class Input:
                     return True
                 self.esc = None
                 self.app.key("esc")
-        elif key and (value == 1 or value == 2 and key in ("left", "right", "up", "down")):
-            self.app.key(key)
+        elif key:
+            editing = self.app.editor is not None
+            repeat = key in ("left", "right", "up", "down", "backspace")
+            if not editing and key in "fxzcwasd":
+                repeat = True
+            if value == 1 or value == 2 and repeat:
+                if editing and len(key) == 1:
+                    if key.isalpha():
+                        if bool(self.shift) != self.caps:
+                            key = key.upper()
+                    elif self.shift:
+                        key = key.translate(SHIFT)
+                self.app.key(key)
         return False
 
 
@@ -117,7 +137,7 @@ def run(fb, keys, app, worker):
             if not data:
                 return
             for _, _, kind, code, value in EVENT.iter_unpack(data):
-                if kind == 1 and code in KEYS:
+                if kind == 1 and (code in KEYS or code in MODIFIERS):
                     if controls.event(code, value, time.monotonic()):
                         return
                     dirty = True

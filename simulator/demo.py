@@ -42,6 +42,23 @@ def gallery(en):
     )
 
 
+def editor_gallery():
+    a = Demo()
+    a.key("right")
+    out = Image.new("RGB", (652, 352), "#111519")
+    steps = [
+        (),
+        ("4", *"Pier 7", "enter", "2", "enter", *"31.23315", "enter", *"121.49103"),
+        ("enter",),
+        ("5", "enter", "enter"),
+    ]
+    for i, keys in enumerate(steps):
+        for key in keys:
+            a.key(key)
+        out.paste(Screen(a).draw(), ((i % 2) * 332, (i // 2) * 182))
+    out.resize((1304, 704), Image.Resampling.NEAREST).save(ROOT / "docs" / "editor.png")
+
+
 def send(app, width):
     data = pack(Screen(app).draw(width))
     sys.stdout.buffer.write(struct.pack("<I", len(data)) + data)
@@ -52,12 +69,21 @@ if __name__ == "__main__":
     if "--gallery" in sys.argv:
         gallery(False)
         gallery(True)
+        editor_gallery()
     else:
         app = Demo()
         width = 0
         send(app, width)
         for line in sys.stdin:
-            app.key(line.strip())
+            key = line.rstrip("\r\n")
+            app.key(key)
+            if os.getenv("LZ_TEST"):
+                if key == "5":
+                    assert app.editor is not None and app.editor.index == 1
+                    assert app.places[1] == ["wasd 1", "wasd 1", -31.8, 120.9]
+                if key == "esc" and app.en:
+                    assert app.tab == 0 and app.state["location"] == (-31.8, 120.9)
+                    print("Verified point name, order, and applied coordinates", file=sys.stderr)
             while True:
                 width = slide(width, app)
                 if slide(width, app) == width:

@@ -1,10 +1,10 @@
 """Shared LCD and simulator controller. Device I/O runs outside of the input loop."""
 
-import json
 import os
 from pathlib import Path
 
-PLACES = json.loads(Path(__file__).with_name("places.json").read_text(encoding="utf-8"))
+from places import Editor, load_points, save_points
+
 TABS = (("首页", "Home"), ("选点", "Places"), ("地图选点", "Map"), ("设置", "Settings"))
 OPTIONS = (
     ("清除定位", "Clear location"),
@@ -12,6 +12,7 @@ OPTIONS = (
     ("界面语言", "Language"),
 )
 MESSAGES = {
+    "read_only": ("地点文件异常，已暂停写入", "Check places.json before editing"),
     "no_device": ("请用数据线连接 iPhone", "Connect your iPhone via USB"),
     "multiple": ("请只连接一部手机", "Connect only one iPhone"),
     "changed": ("手机已更换，请重新连接", "Phone changed. Connect again"),
@@ -52,6 +53,17 @@ class App:
             except OSError:
                 pass
         self.tab = self.place = self.setting = 0
+        self.editor = None
+        self.active = None
+        self.points_file = config.with_name("places.json") if config is not None else None
+        self.read_only = False
+        try:
+            self.places = load_points(self.points_file)
+        except (OSError, ValueError, TypeError):
+            self.places = load_points(None)
+            self.read_only = True
+        if not self.places:
+            self.place = -1
         self.drawer = None
         self.dialog = None
         self.confirm = False
@@ -77,6 +89,8 @@ class App:
 
     def result(self, operation, state):
         self.state = state
+        if state["location"] is None:
+            self.active = None
         if operation == "status":
             if not state["connected"] and self.dialog:
                 self.dialog = None
@@ -87,6 +101,7 @@ class App:
         if self.note:
             return
         if operation == "set_location":
+            self.active = self.places[self.place]
             self.tab = 0
         elif operation == "clear":
             self.note = "cleared"
@@ -96,6 +111,39 @@ class App:
     def switch(self, tab):
         self.tab = tab % len(TABS)
         self.note = ""
+
+    def edit(self, index):
+        if self.read_only:
+            self.note = "read_only"
+        else:
+            self.editor = Editor(self.places, index, self.en)
+
+    def save(self):
+        form = self.editor
+        result = form.validated()
+        if result is None:
+            return
+        position, point = result
+        points = self.places.copy()
+        if form.index is not None:
+            points.pop(form.index)
+        points.insert(position, point)
+        try:
+            save_points(self.points_file, points)
+        except OSError:
+            form.error = ("保存失败，请重试", "Could not save. Try again")
+            return
+        # Renaming or reordering the active entry keeps its badge. Changing
+        # coordinates leaves the live phone and its last applied name untouched.
+        if (
+            self.active is not None
+            and self.active is form.original
+            and point[2:] == self.active[2:]
+        ):
+            self.active = point
+        self.places = points
+        self.place = position
+        self.editor = None
 
     def accept(self):
         if self.dialog:
@@ -109,11 +157,13 @@ class App:
                 self.schedule("connect")
         elif self.tab == 3 and self.setting == 2:
             self.toggle_language()
+        elif self.tab == 1 and self.place == -1:
+            self.edit(None)
         elif self.tab in (1, 3):
             if not self.state["connected"]:
                 self.note = "connect_first"
             elif self.tab == 1:
-                self.schedule("set_location", *PLACES[self.place][2:])
+                self.schedule("set_location", *self.places[self.place][2:])
             elif self.setting == 1 and self.state["location"] is not None:
                 self.note = "clear_first"
             else:
@@ -121,19 +171,30 @@ class App:
                 self.confirm = False
 
     def key(self, key):
-        # 3 and 9 continue the official five-slot navbar at its outer edges.
-        key = {
-            "3": "prev",
-            "4": "esc",
-            "5": "up",
-            "6": "enter",
-            "7": "down",
-            "8": "tab",
-            "9": "next",
-        }.get(key, key)
         if self.busy:
             return
         self.note = ""
+        if self.editor is not None:
+            if key == "esc":
+                self.editor = None
+            elif self.editor.key(key):
+                self.save()
+            return
+        key = {
+            "3": "prev",
+            "6": "enter",
+            "8": "tab",
+            "9": "next",
+            "f": "up",
+            "x": "down",
+            "z": "left",
+            "c": "right",
+            "w": "up",
+            "s": "down",
+            "a": "left",
+            "d": "right",
+            " ": "enter",
+        }.get(key, key)
         step = -1 if key in ("up", "left", "prev") else 1
         if self.dialog:
             if key == "esc":
@@ -150,6 +211,10 @@ class App:
                 self.drawer = None
             elif key in ("up", "down", "left", "right", "prev", "next"):
                 self.switch(self.tab + step)
+        elif self.tab == 1 and key == "4":
+            self.edit(None)
+        elif self.tab == 1 and key == "5" and self.place >= 0:
+            self.edit(self.place)
         elif key == "tab":
             self.drawer = self.tab
         elif key == "esc":
@@ -158,7 +223,7 @@ class App:
             self.switch(self.tab + step)
         elif key in ("up", "down"):
             if self.tab == 1:
-                self.place = (self.place + step) % len(PLACES)
+                self.place = (self.place + 1 + step) % (len(self.places) + 1) - 1
             elif self.tab == 3:
                 self.setting = (self.setting + step) % len(OPTIONS)
         elif key == "enter":

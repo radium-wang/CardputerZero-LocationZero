@@ -142,8 +142,15 @@ void tick(lv_timer_t *timer) {
     readFrames(timer);
     if (held && SDL_GetTicks()-pressed >= 750) quit();
     if (!getenv("LZ_TEST")) return;
-    static const SDL_Keycode sequence[] = {SDLK_6, SDLK_TAB, SDLK_DOWN, SDLK_RETURN,
-        SDLK_7, SDLK_6, SDLK_9, SDLK_9, SDLK_9, SDLK_5, SDLK_6, SDLK_ESCAPE};
+    static const SDL_Keycode sequence[] = {
+        SDLK_RETURN, SDLK_TAB, SDLK_DOWN, SDLK_RETURN,
+        SDLK_4, SDLK_w, SDLK_a, SDLK_s, SDLK_d, SDLK_SPACE, SDLK_0, SDLK_BACKSPACE, SDLK_1,
+        SDLK_RETURN, SDLK_2, SDLK_RETURN,
+        SDLK_MINUS, SDLK_3, SDLK_1, SDLK_PERIOD, SDLK_8, SDLK_RETURN,
+        SDLK_1, SDLK_2, SDLK_0, SDLK_PERIOD, SDLK_9, SDLK_RETURN,
+        SDLK_5, SDLK_ESCAPE, SDLK_DOWN, SDLK_UP, SDLK_6,
+        SDLK_9, SDLK_9, SDLK_9, SDLK_UP, SDLK_6, SDLK_ESCAPE
+    };
     static size_t sent = 0;
     static Uint32 started = SDL_GetTicks();
     if (SDL_GetTicks()-started > 12000) fail("Timed out waiting for a frame");
@@ -183,17 +190,31 @@ extern "C" void lv_sdl_keyboard_handler(SDL_Event *event) {
     }
     if (event->type != SDL_KEYDOWN) return;
     switch (key) {
-    case SDLK_UP: case SDLK_f: case SDLK_w: send("up\n"); return;
-    case SDLK_DOWN: case SDLK_x: case SDLK_s: send("down\n"); return;
-    case SDLK_LEFT: case SDLK_z: case SDLK_a: send("left\n"); return;
-    case SDLK_RIGHT: case SDLK_c: case SDLK_d: send("right\n"); return;
+    case SDLK_UP: send("up\n"); return;
+    case SDLK_DOWN: send("down\n"); return;
+    case SDLK_LEFT: send("left\n"); return;
+    case SDLK_RIGHT: send("right\n"); return;
+    case SDLK_BACKSPACE: send("backspace\n"); return;
     }
     if (event->key.repeat) return;
-    if (key >= SDLK_3 && key <= SDLK_9) {
-        char line[] = {static_cast<char>(key), '\n', 0};
+    if (key >= 32 && key <= 126) {
+        const auto mods = event->key.keysym.mod;
+        if (mods & (KMOD_CTRL | KMOD_GUI | KMOD_ALT)) return;
+        const bool shift = mods & KMOD_SHIFT;
+        char ch = static_cast<char>(key);
+        if (key >= SDLK_a && key <= SDLK_z) {
+            if (shift != static_cast<bool>(mods & KMOD_CAPS))
+                ch = static_cast<char>(key - 'a' + 'A');
+        } else if (shift) {
+            const char *base = "1234567890-=[];',./`\\";
+            const char *shifted = "!@#$%^&*()_+{}:\"<>?~|";
+            if (const char *pos = std::strchr(base, ch))
+                ch = shifted[pos - base];
+        }
+        char line[] = {ch, '\n', 0};
         send(line);
     } else if (key == SDLK_TAB) send("tab\n");
-    else if (key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE) send("enter\n");
+    else if (key == SDLK_RETURN || key == SDLK_KP_ENTER) send("enter\n");
 }
 
 extern "C" void ui_init() {

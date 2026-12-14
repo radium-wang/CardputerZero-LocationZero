@@ -9,11 +9,12 @@ from unittest.mock import Mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "device"))
 sys.path.insert(0, str(ROOT / "simulator"))
-from app import EMPTY, PLACES, App
+from app import EMPTY, App
 from applaunch import Input, Worker
 from demo import Demo
 from display import CENTERS, THEMES, Screen, pack, slide
 from PIL import Image
+from places import PLACES
 
 
 def play(app, *keys):
@@ -42,29 +43,37 @@ class Navigation(unittest.TestCase):
         self.assertTrue(controls.event(1, 0, 3.8))
         self.assertEqual(a.tab, 3)
 
+    def test_cardputer_edit_keys(self):
+        a = Demo()
+        controls = Input(a)
+
+        def tap(code):
+            controls.event(code, 1, 0)
+            controls.event(code, 0, 0)
+
+        tap(46)  # C: next tab
+        tap(5)  # 4: new point
+        controls.event(42, 1, 0)
+        tap(33)  # Shift+F
+        controls.event(42, 0, 0)
+        for code in [45, 44, 46, 57, 10, 14, 7, 28, 3, 28, 19, 2, 36, 4, 28, 5, 52, 9, 28]:
+            tap(code)
+        self.assertIsNone(a.editor)
+        self.assertEqual(a.places[1], ["Fxzc 6", "Fxzc 6", -1.3, 4.8])
+        self.assertFalse(a.state["connected"])
+        tap(6)  # 5: edit
+        self.assertEqual(a.editor.index, 1)
+        tap(1)
+        self.assertIsNone(a.editor)
+        self.assertEqual(a.place, 1)
+        tap(8)  # 7 has no navigation binding
+        self.assertEqual(a.place, 1)
+
     def test_shortcuts(self):
         a, b = Demo(), Demo()
         for digit, other in zip(
-            "68967693857364569",
-            (
-                "enter",
-                "tab",
-                "right",
-                "enter",
-                "down",
-                "enter",
-                "right",
-                "left",
-                "tab",
-                "up",
-                "down",
-                "left",
-                "enter",
-                "esc",
-                "up",
-                "enter",
-                "right",
-            ),
+            "689663896",
+            ("enter", "tab", "right", "enter", "enter", "left", "tab", "right", "enter"),
         ):
             a.key(digit)
             b.key(other)
@@ -85,6 +94,7 @@ class Navigation(unittest.TestCase):
 
     def test_language(self):
         config = Mock()
+        config.with_name.return_value.read_text.side_effect = FileNotFoundError
         config.read_bytes.return_value = b"zh"
         a = play(App(config), "left", "up", "enter")
         self.assertTrue(a.en)
@@ -95,19 +105,19 @@ class Navigation(unittest.TestCase):
         self.assertFalse(a.en)
 
     def test_forget_is_guarded(self):
-        a = play(Demo(), "6", "6", "6", "3", "7", "6")
+        a = play(Demo(), "6", "6", "6", "3", "down", "6")
         self.assertEqual(a.note, "clear_first")
         self.assertIsNone(a.dialog)
-        play(a, "5", "6", "6")
+        play(a, "up", "6", "6")
         self.assertTrue(a.state["location"])
         play(a, "6", "right", "esc")
         self.assertTrue(a.state["location"])
         play(a, "6", "right", "6")
         self.assertEqual(a.note, "cleared")
         self.assertIsNone(a.state["location"])
-        play(a, "7", "6", "6")
+        play(a, "down", "6", "6")
         self.assertTrue(a.state["connected"])
-        play(a, "6", "7", "6")
+        play(a, "6", "down", "6")
         self.assertFalse(a.state["connected"])
         self.assertEqual(a.note, "forgot")
 
@@ -123,7 +133,7 @@ class Navigation(unittest.TestCase):
 
     def test_all_presets(self):
         for n, (_, _, lat, lon) in enumerate(PLACES):
-            a = play(Demo(), "6", "6", *(["7"] * n), "6")
+            a = play(Demo(), "6", "6", *(["down"] * n), "6")
             self.assertEqual(a.state["location"], (lat, lon))
             self.assertEqual(a.tab, 0)
 
