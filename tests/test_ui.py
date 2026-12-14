@@ -13,7 +13,7 @@ from app import EMPTY, App
 from applaunch import Input, Worker
 from demo import Demo
 from display import CENTERS, THEMES, Screen, pack, slide
-from PIL import Image
+from PIL import Image, ImageChops
 from places import PLACES
 
 
@@ -70,6 +70,11 @@ class Navigation(unittest.TestCase):
         self.assertEqual(a.dialog, "delete")
         self.assertFalse(a.confirm)
         tap(46)  # C: select Delete
+        tap(7)  # 6 is not confirmation here
+        tap(57)  # Space is not confirmation here
+        self.assertEqual(a.dialog, "delete")
+        self.assertTrue(a.confirm)
+        self.assertEqual(len(a.places), len(PLACES) + 1)
         tap(28)  # Enter
         self.assertIsNone(a.dialog)
         self.assertEqual(a.places, PLACES)
@@ -163,6 +168,22 @@ class Navigation(unittest.TestCase):
 
 
 class Display(unittest.TestCase):
+    def test_delete_modal_centered_over_dimmed_original(self):
+        for en in (False, True):
+            a = play(App(), "right", "down", "down", "down")
+            a.en = en
+            original = Screen(a).draw()
+            dimmed = original.point(lambda v: v * 0.4)
+            for key in ("7", "right"):
+                a.key(key)
+                overlay = Screen(a).draw()
+                # The exclusive bbox checks that every pixel outside the modal,
+                # including the shortcut labels and rail, stays in place at 40%.
+                changed = ImageChops.difference(overlay, dimmed).getbbox()
+                self.assertEqual(changed, (24, 19, 296, 151))
+            a.key("esc")
+            self.assertIsNone(ImageChops.difference(Screen(a).draw(), original).getbbox())
+
     def test_rail_and_shortcuts(self):
         self.assertEqual(CENTERS[1:-1], (48, 104, 160, 216, 272))
         for lang in [True, False]:

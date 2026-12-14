@@ -60,7 +60,7 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(fields["Architecture"], "arm64")
         self.assertEqual(fields["Package"], "locationzero")
         self.assertEqual(name, f"locationzero_{fields['Version']}_arm64.deb")
-        for dep in ["python3-pil", "python3-venv", "usbmuxd"]:
+        for dep in ["python3-pil", "python3-venv", "usbmuxd", "util-linux", "systemd"]:
             self.assertIn(dep, fields["Depends"])
         installed = files(members["data.tar.gz"])
         self.assertEqual(installed["usr/bin/locationzero"][1], 0o755)
@@ -71,10 +71,19 @@ class PackageTest(unittest.TestCase):
             if source.suffix in {".py", ".png", ".ttf", ".json", ".txt", ".md"}:
                 self.assertEqual(installed[app + source.name][0], source.read_bytes())
         self.assertEqual(installed[app + "mount.py"][0], (PACK / "mount.py").read_bytes())
+        unit = "usr/lib/systemd/user/locationzero-setup.service"
+        self.assertEqual(
+            installed[unit], ((PACK / "locationzero-setup.service").read_bytes(), 0o644)
+        )
+        service = installed[unit][0].decode().splitlines()
+        self.assertIn("Type=oneshot", service)
+        self.assertIn("ExecStart=/usr/bin/locationzero setup", service)
+        self.assertNotIn("[Install]", service)
+        self.assertNotIn("RemainAfterExit=yes", service)
         for key in installed:
             self.assertTrue(
                 key.startswith((app, menu, "usr/share/doc/locationzero/"))
-                or key == "usr/bin/locationzero",
+                or key in ("usr/bin/locationzero", unit),
                 key,
             )
         desktop = installed[menu + "applications/locationzero.desktop"][0].decode().splitlines()
@@ -84,6 +93,58 @@ class PackageTest(unittest.TestCase):
         icon = installed[menu + "share/images/locationzero.png"][0]
         self.assertEqual(icon, (ROOT / manifest["store"]["icon"]).read_bytes())
         self.assertEqual(struct.unpack_from(">II", icon, 16), (256, 256))
+
+    def test_setup_script(self):
+        # Stub the downloaded runtime, file writes and lock. The real setup
+        # function runs under sh, with no network, USB or user files involved.
+        script = (PACK / "locationzero").read_text()
+        verify = script.split(" -I -c '", 1)[1].split('\' "$version"', 1)[0]
+        compile(verify, "locationzero verify", "exec")
+        setup = script.split("setup() {", 1)[1].split("\n}", 1)[0]
+        setup = setup.replace('9>"$data_dir/setup.lock"', "9>/dev/null")
+        setup = setup.replace("/usr/bin/python3", "fake_venv")
+        stubs = """
+set -eu
+backend=fake_pip
+version=11.77.0
+data_dir=/nonexistent
+env_dir=$data_dir
+mkdir() { :; }
+stage() { echo "stage:$1"; }
+flock() { [ "$1" != -n ] || [ "$mode" != locked ]; }
+ready() { [ "$mode" = locked ]; }
+verify() { [ "$mode" = installed ] || [ "$mode" = downloaded ]; }
+fake_venv() { :; }
+fake_pip() {
+    [ "$PIP_CONFIG_FILE" = /dev/null ] && [ "$TMPDIR" = "$HOME/.cache/locationzero/tmp" ] || return 2
+    case "$*" in
+        *"--isolated"*"--index-url https://pypi.org/simple"*"pymobiledevice3==11.77.0") ;;
+        *) return 3 ;;
+    esac
+    if [ "$mode" = offline ]; then return 1; fi
+    if [ "$mode" = fresh ]; then mode=downloaded; fi
+}
+"""
+        for mode, stages, code in [
+            ("fresh", ["preparing", "installing", "verifying", "ready"], 0),
+            ("installed", ["preparing", "ready"], 0),
+            ("offline", ["preparing", "installing", "failed"], 1),
+            ("broken", ["preparing", "installing", "verifying", "failed"], 1),
+            ("locked", [], 0),
+        ]:
+            with self.subTest(mode=mode):
+                result = subprocess.run(
+                    ["sh", "-c", stubs + "setup() {" + setup + "\n}\nsetup"],
+                    check=False,
+                    env={"mode": mode, "HOME": "/nonexistent"},
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual(
+                    [line[6:] for line in result.stdout.splitlines() if line.startswith("stage:")],
+                    stages,
+                )
 
     def test_mount_restricts_target(self):
         mount = runpy.run_path(str(PACK / "mount.py"))

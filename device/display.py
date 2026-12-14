@@ -150,11 +150,13 @@ class Screen:
             labels[1:3] = [tr("新建", "New"), tr("编辑", "Edit")]
             if not a.read_only:
                 labels[4] = tr("删除", "Delete")
+        if a.tab == 0 and a.setup:
+            labels[3] = tr("重试", "Retry") if a.setup == "failed" else ""
         if a.drawer is not None:
             labels = ["◂", "", "", tr("进入", "Open"), "", "", ""]
         if a.tab == 3:
             labels[-1] = ""
-        if a.dialog:
+        if a.dialog and a.dialog != "delete":
             labels = ["", "", "", tr("确认", "OK"), "", "", ""]
         for number, (x, label) in enumerate(zip(CENTERS, labels), 3):
             if label:
@@ -168,6 +170,30 @@ class Screen:
         art = phone_art(connected)
         self.image.paste(art, (8, 15), art)
         self.text(87, 17, "Location Zero", self.key)
+        if a.setup:
+            steps = {
+                "start": ("准备通信组件", "Preparing USB"),
+                "preparing": ("准备通信组件", "Preparing USB"),
+                "installing": ("下载并安装组件", "Installing USB"),
+                "verifying": ("检查通信组件", "Checking USB"),
+                "ready": ("通信组件已就绪", "USB is ready"),
+                "failed": ("安装未完成", "Setup failed"),
+            }
+            title = tr(*steps[a.setup])
+            self.text(87, 45, title, size=16)
+            if a.setup == "failed":
+                self.text(87, 77, tr("请检查网络连接", "Check your connection"), self.sub)
+                self.text(87, 104, tr("按回车重试", "Press Enter to retry"), self.key)
+            else:
+                self.text(87, 76, tr("首次使用，请保持联网", "Keep Wi-Fi connected"), self.sub)
+                self.text(87, 101, tr("可先到选点页编辑地点", "You can edit places meanwhile"))
+                step = {"start": 1, "preparing": 1, "installing": 2, "verifying": 3, "ready": 3}[
+                    a.setup
+                ]
+                for i in range(3):
+                    x = 87 + 68 * i
+                    self.d.rectangle((x, 119, x + 61, 122), self.key if i < step else self.fill)
+            return
         status = tr("已连接", "Linked") if connected else tr("未连接", "Offline")
         self.text(290, 17, "● " + status, "#aceec1" if connected else self.sub, 12, "rm")
         if connected:
@@ -315,24 +341,24 @@ class Screen:
     def delete_dialog(self):
         a, tr = self.app, self.tr
         point = a.places[a.place]
-        self.d.rectangle((0, 0, 299, 141), "#08151f")
-        self.d.rectangle((9, 7, 291, 137), self.bg, self.key)
-        self.text(21, 24, tr("删除这个点？", "Delete this point?"), self.key, 16)
-        self.text(279, 24, f"#{a.place + 1:02}", self.sub, 12, "rm")
-        self.text(21, 47, point[a.en], limit=257)
-        self.text(21, 65, f"{coordinate(point[2])}, {coordinate(point[3])}", self.sub)
+        self.image.paste(self.image.point(lambda v: v * 0.4), (0, 0))
+        self.d.rectangle((24, 19, 295, 150), self.bg, self.key)
+        self.text(36, 36, tr("删除这个点？", "Delete this point?"), self.key, 16)
+        self.text(283, 36, f"#{a.place + 1:02}", self.sub, 12, "rm")
+        self.text(36, 59, point[a.en], limit=247)
+        self.text(36, 77, f"{coordinate(point[2])}, {coordinate(point[3])}", self.sub)
         hint = (
             tr("删除后，手机仍使用当前模拟定位", "The simulated location will stay active")
             if point is a.active
             else tr("删除后无法撤销", "This cannot be undone")
         )
-        self.text(21, 84, hint, self.sub)
+        self.text(36, 96, hint, self.sub, limit=247)
         for i, label in enumerate((tr("取消", "Cancel"), tr("删除", "Delete"))):
-            x = 21 + 133 * i
+            x = 36 + 129 * i
             selected = i == a.confirm
             color = "#ffae96" if i else self.key
-            self.d.rectangle((x, 100, x + 124, 126), color if selected else self.bg, color)
-            self.text(x + 62, 113, label, DARK if selected else color, 12, "mm")
+            self.d.rectangle((x, 112, x + 118, 138), color if selected else self.bg, color)
+            self.text(x + 59, 125, label, DARK if selected else color, 12, "mm")
 
     def modal(self):
         a, tr = self.app, self.tr
@@ -365,9 +391,7 @@ class Screen:
         a = self.app
         if a.editor:
             self.edit_point()
-        elif a.dialog == "delete":
-            self.delete_dialog()
-        elif a.dialog:
+        elif a.dialog and a.dialog != "delete":
             self.modal()
         else:
             (self.home, self.places, self.map_page, self.settings)[a.tab]()
@@ -389,6 +413,8 @@ class Screen:
         if width is None:
             width = 72 if a.drawer is not None else 0
         self.rail(width)
+        if a.dialog == "delete":
+            self.delete_dialog()
         return self.image
 
 

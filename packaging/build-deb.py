@@ -63,6 +63,8 @@ def payload():
 
     yield "usr/lib/locationzero/mount.py", (PACKAGE / "mount.py").read_bytes(), 0o644
     yield "usr/bin/locationzero", (PACKAGE / "locationzero").read_bytes(), 0o755
+    service = "locationzero-setup.service"
+    yield f"usr/lib/systemd/user/{service}", (PACKAGE / service).read_bytes(), 0o644
     menu = "usr/share/APPLaunch"
     desktop = (PACKAGE / "locationzero.desktop").read_bytes()
     yield f"{menu}/applications/locationzero.desktop", desktop, 0o644
@@ -87,10 +89,10 @@ Maintainer: Radium Wang <249038647+radium-wang@users.noreply.github.com>
 Section: utils
 Priority: optional
 Installed-Size: {size}
-Depends: python3 (>= 3.13), python3-venv, python3-pil, usbmuxd, ca-certificates
+Depends: python3 (>= 3.13), python3-venv, python3-pil, usbmuxd, ca-certificates, util-linux, systemd
 Description: {manifest["description"]}
  Choose a preset or clear a simulated location from the APPLaunch screen.
- Run locationzero setup separately to install the iPhone backend.
+ On first launch the app downloads its iPhone backend for the current user.
 """.encode()
     out = io.BytesIO()
     out.write(b"!<arch>\n")

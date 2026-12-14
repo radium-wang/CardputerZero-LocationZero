@@ -149,7 +149,7 @@ class DeletePoint(unittest.TestCase):
         with patch("app.save_points") as save:
             for en in (False, True):
                 a.en = en
-                press(a, "7", "7")
+                press(a, "7", "7", "6", " ")
                 self.assertEqual(a.dialog, "delete")
                 self.assertFalse(a.confirm)
                 self.assertEqual(len(pack(Screen(a).draw())), 108800)
@@ -169,7 +169,12 @@ class DeletePoint(unittest.TestCase):
         a.result("status", dict(a.state, error="no_device"))
         self.assertEqual(a.dialog, "delete")
         with patch("app.save_points") as save:
-            press(a, "right", "6")
+            press(a, "right", "6", " ", "7")
+            self.assertEqual(a.dialog, "delete")
+            self.assertTrue(a.confirm)
+            self.assertEqual(a.places, PLACES)
+            save.assert_not_called()
+            a.key("enter")
             save.assert_called_once_with(config.with_name("places.json"), expected)
         self.assertEqual(a.places, expected)
         self.assertEqual(a.place, 1)

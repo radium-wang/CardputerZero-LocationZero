@@ -4,7 +4,7 @@
 
 ## 首次使用
 
-1. 安装应用包后，在启动 APPLaunch 的同一普通用户账户下打开终端，联网运行 `locationzero setup`。此命令会在 `~/.local/share/locationzero/venv` 安装 [pymobiledevice3 11.77.0](https://pypi.org/project/pymobiledevice3/11.77.0/) 及其依赖。安装包本身不含这些依赖。
+1. 安装后在 APPLaunch 打开 Location Zero 并保持联网。首页自动准备通信环境，失败时按 Enter 重试。详见[安装步骤](install.md)。
 2. 按 [M5Stack 使用指南](https://docs.m5stack.com/zh_CN/compute/cardputerzero/usage) 将 USB Switch 拨到 **Host**。用左侧 USB-A 或主机侧 USB-C 数据口连接一部已解锁的 iPhone。右侧 USB-C2 可给 Zero 供电。之前用过 ADB 或手柄桥接的设备还需确认 Linux 已恢复 USB 主机模式。
 3. 在首页连接手机。iPhone 弹出提示后，选择信任并在手机上输入密码。若超时，请解锁后重试。开启「设置 → 隐私与安全性 → 开发者模式」，按 iPhone 提示重启并确认。若开关尚未出现，可先试一次下步命令，或参考 [Apple 开发者模式说明](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)。
 4. 退出应用，在同一账户下运行 `locationzero mount`。首次挂载开发者镜像可能需要联网下载和个性化签名。手机重启或系统更新后若模拟失败，重新执行这一步。

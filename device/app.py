@@ -19,7 +19,7 @@ MESSAGES = {
     "trust": ("请解锁手机并选择「信任」", "Unlock iPhone and tap Trust"),
     "developer": ("检查开发者模式和开发者镜像", "Check Developer Mode and DDI"),
     "unsupported": ("需使用 iOS 17.4 或更高版本", "Requires iOS 17.4 or later"),
-    "dependency": ("请先运行 locationzero setup", "Run locationzero setup first"),
+    "dependency": ("通信组件未就绪，请重新打开应用", "Reopen the app to prepare USB"),
     "timeout": ("操作超时，请重新连接", "Timed out. Reconnect iPhone"),
     "disconnected": ("连接已断开，请重新连接", "Disconnected. Reconnect iPhone"),
     "failed": ("操作失败，请检查连接和开发者模式", "Check USB and Developer Mode"),
@@ -70,6 +70,7 @@ class App:
         self.confirm = False
         self.state = EMPTY.copy()
         self.busy = self.note = ""
+        self.setup = ""
         self.request = None
 
     def tr(self, zh, en):
@@ -169,6 +170,10 @@ class App:
             else:
                 self.schedule(action)
         elif self.tab == 0:
+            if self.setup:
+                if self.setup == "failed":
+                    self.setup = "start"
+                return
             if self.state["connected"]:
                 self.switch(1)
             else:
@@ -197,6 +202,25 @@ class App:
                 self.editor = None
             elif self.editor.key(key):
                 self.save()
+            return
+        # Confirm deletion with the physical Enter key only. The darkened
+        # background still shows the original shortcuts, but none are active.
+        if self.dialog == "delete" and key not in (
+            "esc",
+            "enter",
+            "left",
+            "right",
+            "up",
+            "down",
+            "f",
+            "x",
+            "z",
+            "c",
+            "w",
+            "a",
+            "s",
+            "d",
+        ):
             return
         key = {
             "3": "prev",

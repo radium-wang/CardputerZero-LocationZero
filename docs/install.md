@@ -1,20 +1,21 @@
 # 在 Cardputer Zero 上安装 Location Zero
 
-适用 Raspberry Pi CM0 版 Cardputer Zero、Debian 13 Trixie ARM64 和 APPLaunch。安装包只含应用与界面资源。iPhone 功能需要单独准备 Python 依赖和开发者镜像，下载及运行时占用会大于安装包本身。尚未在 Zero 真机上测量内存峰值或验证完整安装流程。
+适用 Raspberry Pi CM0 版 Cardputer Zero、Debian 13 Trixie ARM64 和 APPLaunch。安装包只含应用与界面资源。首次打开会自动准备 Python 通信组件。iPhone 开发者镜像另行准备。安装和运行时占用会大于安装包本身。
 
 ## 安装软件
 
-将 `locationzero_0.1.0-3_arm64.deb` 复制到 Zero，切换到所在目录。确认第一条命令显示 `arm64` 后继续。
+将 `locationzero_0.1.0-4_arm64.deb` 复制到 Zero，切换到所在目录。确认第一条命令显示 `arm64` 后继续。
 
 ```sh
 dpkg --print-architecture
-sudo apt install ./locationzero_0.1.0-3_arm64.deb
-locationzero setup
+sudo apt install ./locationzero_0.1.0-4_arm64.deb
 ```
 
 只有安装系统软件这一步需要管理员权限。APT 根据需要安装 Python、[venv](https://packages.debian.org/trixie/python3-venv)、[Pillow](https://packages.debian.org/trixie/python3-pil)、[usbmuxd](https://packages.debian.org/trixie/usbmuxd) 等依赖。包本身没有安装脚本，不会在安装时执行 pip 或设置开机自启。
 
-用运行 [APPLaunch 用户服务](https://github.com/CardputerZero/launcher#auto-run) 的同一普通账户执行 `locationzero setup`。可用 `systemctl --user status APPLaunch.service` 核对。此命令联网安装 [pymobiledevice3 11.77.0](https://pypi.org/project/pymobiledevice3/11.77.0/) 及其依赖，保存在 `~/.local/share/locationzero/venv`。下载中断后可重新运行。不要用 sudo 运行应用、准备命令或 pip。卸载软件包时会保留用户目录中的环境、设置和缓存。
+在 APPLaunch 打开 Location Zero。首次打开时，应用通过当前用户的 `locationzero-setup.service` 从 PyPI 下载并验证 [pymobiledevice3 11.77.0](https://pypi.org/project/pymobiledevice3/11.77.0/) 及依赖。准备期间可以切到选点页，编辑点位或退出应用。服务在用户会话中继续工作，重复打开不会重复安装。准备好后回到首页即可连接手机。
+
+安装失败时，请检查网络和存储空间，在首页按 Enter 重试。通信环境安装在 `~/.local/share/locationzero/venv`，不修改系统 Python。升级时复用已验证的环境。排查问题时可用同一普通账户执行 `locationzero ready` 检查状态，或用 `locationzero setup` 手动重试。卸载软件包时保留用户目录中的环境、设置和缓存。
 
 ## 准备 iPhone
 

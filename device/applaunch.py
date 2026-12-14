@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from app import EMPTY, App, preferences
 from display import Screen, pack, slide
 from phone import Phone
+from setup_backend import Setup
 
 EVENT = struct.Struct("@llHHi")
 HOLD = 0.75
@@ -157,6 +158,15 @@ def main():
         open(keyboard, "rb", buffering=0) as keys,
         ThreadPoolExecutor(max_workers=1) as pool,
     ):
+        if os.environ.get("LOCATIONZERO_BACKEND") == "missing":
+            setup = Setup(app)
+            try:
+                run(fb, keys, app, setup)
+            except KeyboardInterrupt:
+                pass
+            finally:
+                setup.close()
+            return
         phone = Phone()
         try:
             run(fb, keys, app, Worker(app, phone, pool))

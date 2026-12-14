@@ -88,8 +88,11 @@ if __name__ == "__main__":
         send(app, width)
         for line in sys.stdin:
             key = line.rstrip("\r\n")
+            dialog = app.dialog
             app.key(key)
             if os.getenv("LZ_TEST"):
+                if key == "6" and dialog == "delete":
+                    assert app.dialog == "delete" and app.active in app.places
                 if key == "5":
                     assert app.editor is not None and app.editor.index == 1
                     assert app.places[1] == ["wasd 1", "wasd 1", -31.8, 120.9]

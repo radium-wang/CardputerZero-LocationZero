@@ -25,7 +25,7 @@
 - 进入已有字段后，直接打字替换原值。左右键移动光标，退格键删除。按 Enter 进入下一项，最后一项按 Enter 保存。Tab 循环切换字段，Esc 放弃本次编辑。
 - 保存后光标停在该地点。保存不会改变 iPhone 位置。按 Enter 或 **6** 才应用坐标。修改正在模拟的坐标时，首页仍显示上次实际应用的点位。
 
-选中地点后按 **7** 打开删除确认框，核对序号、名称和坐标。默认选中「取消」，按 Esc 可直接返回。用方向键选「删除」，再按 Enter 或 6 确认。删除后列表自动重排，删完最后一个点时光标停在「＋ 新建点」。删除正在使用的点会保留手机的当前模拟定位。如需停止模拟，请在设置页清除定位。
+选中地点后按 **7** 打开删除确认框，核对序号、名称和坐标。默认选中「取消」，按 Esc 可直接返回。用方向键选「删除」，再按 Enter 确认。弹窗居中显示，背景中的数字快捷键暂停响应。删除后列表自动重排，删完最后一个点时光标停在「＋ 新建点」。删除正在使用的点会保留手机的当前模拟定位。如需停止模拟，请在设置页清除定位。
 
 ![按 7 从选中地点打开删除确认框，默认选中取消](docs/delete.png)
 
@@ -38,7 +38,7 @@
 | ← / → 或 Z / C | 3 / 9 | 上一页、下一页 |
 | ↑ / ↓ 或 F / X | | 移动焦点，或在确认框内切换选项 |
 | 选点页 | 4 / 5 / 7 | 新建点、编辑选中的点、打开删除确认框 |
-| Enter | 6 | 执行当前操作或确认选择 |
+| Enter | 6 | 执行当前操作。删除弹窗仅接受 Enter 确认 |
 | Tab | 8 | 展开、收起右侧标签。展开时用方向键预览页面，Enter 进入 |
 | 短按 Esc | | 取消对话框、返回展开前的页面，或回首页 |
 | 长按 Esc 约 0.75 秒 | | 退出应用。若正在和手机通信，需等待当前操作收尾 |
@@ -61,6 +61,6 @@ python3 simulator/demo.py --gallery
 python3 packaging/build-deb.py
 ```
 
-安装包生成在 `dist/`。USB 后端由 `locationzero setup` 单独安装，首次运行还需要准备开发者镜像。用 `./simulator/Run.command --test` 在 Mac 模拟器执行按键测试。
+安装包生成在 `dist/`。首次打开自动在后台安装并验证 USB 通信组件，安装时可以先编辑点位。安装失败时在首页按 Enter 重试。iPhone 的开发者镜像需要在手机连接后单独准备。用 `./simulator/Run.command --test` 在 Mac 模拟器执行按键测试。
 
 显示和模拟器代码复用了 Controller Bridge 的 MIT 授权实现，见 [LICENSE](LICENSE)。小狗图片由用户提供。像素字库来自 [Fusion Pixel 12px proportional](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10)，许可见 [font-license.txt](device/font-license.txt)。用装有 fontTools 和 Brotli 的 Python 运行 `python3 simulator/subset.py <官方简繁多语言的 ttf.woff2 压缩包路径>` 可重建字库。

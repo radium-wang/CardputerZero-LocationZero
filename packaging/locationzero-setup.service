@@ -1,0 +1,10 @@
+[Unit]
+Description=Prepare the Location Zero iPhone backend
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/locationzero setup
+TimeoutStartSec=45min
+NoNewPrivileges=yes
+Nice=10
+UMask=0077

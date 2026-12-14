@@ -7,41 +7,105 @@ if [ "$(id -u)" = 0 ]; then
 fi
 umask 077
 app=/usr/lib/locationzero
-env_dir=${HOME:?}/.local/share/locationzero/venv
-python=/usr/bin/python3
-if [ -x "$env_dir/bin/pymobiledevice3" ]; then
-    python="$env_dir/bin/python"
-fi
+data_dir=${HOME:?}/.local/share/locationzero
+env_dir=$data_dir/venv
+state=$data_dir/setup.state
+version=11.77.0
+backend=$env_dir/bin/python
 
-case "${1-}" in
-    setup)
-        echo 'Installing the iPhone backend into your own Python environment.'
-        if [ ! -x "$env_dir/bin/pip" ]; then
-            /usr/bin/python3 -I -m venv --system-site-packages "$env_dir"
-        fi
-        "$env_dir/bin/python" -I -m pip install --disable-pip-version-check \
-            --prefer-binary --no-cache-dir 'pymobiledevice3==11.77.0'
-        "$env_dir/bin/python" -I -c '
+backend_exists() {
+    [ -x "$backend" ] && [ -x "$env_dir/bin/pymobiledevice3" ] || return 1
+    for metadata in "$env_dir"/lib/python*/site-packages/pymobiledevice3-"$version".dist-info/METADATA; do
+        if [ -f "$metadata" ]; then return 0; fi
+    done
+    return 1
+}
+
+ready() {
+    backend_exists && [ -f "$state" ] && [ "$(cat "$state")" = ready ]
+}
+
+verify() {
+    backend_exists && "$backend" -I -c '
+import sys
+from importlib.metadata import version
+if version("pymobiledevice3") != sys.argv[1]:
+    sys.exit(1)
 from PIL import Image, _imagingft
+from pymobiledevice3.lockdown import create_using_usbmux
+from pymobiledevice3.remote.tunnel_service import CoreDeviceTunnelProxy
 from pymobiledevice3.remote.userspace_tunnel import TunnelProvider, UserspaceRsdTunnel
+from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
 from pymobiledevice3.services.dvt.instruments.location_simulation import LocationSimulation
 from pymobiledevice3.services.mobile_image_mounter import auto_mount
-'
-        echo 'Ready. Connect one unlocked iPhone and run locationzero mount.'
-        ;;
+' "$version"
+}
+
+stage() {
+    # The LCD polls this file. Publish only complete, non-sensitive status codes.
+    printf '%s\n' "$1" >"$state.next"
+    mv -f "$state.next" "$state"
+}
+
+setup() {
+    mkdir -p "$data_dir"
+    exec 9>"$data_dir/setup.lock"
+    if ! flock -n 9; then
+        echo 'Another Location Zero setup is running. Waiting for its result.'
+        flock 9
+        ready
+        return
+    fi
+    trap 'if [ "$?" -ne 0 ]; then stage failed; fi' EXIT
+    stage preparing
+    # Reuse a fully working backend, including installations from earlier releases.
+    if ! verify >/dev/null 2>&1; then
+        # /tmp is a small RAM disk on the Zero. Cache downloads on the SD card so
+        # a later retry can reuse them. Do not read system or user pip indexes.
+        cache=$HOME/.cache/locationzero
+        TMPDIR=$cache/tmp
+        PIP_CONFIG_FILE=/dev/null
+        export TMPDIR PIP_CONFIG_FILE
+        mkdir -p "$TMPDIR"
+        if [ ! -x "$env_dir/bin/pip" ] || [ ! -x "$backend" ]; then
+            /usr/bin/python3 -I -m venv --system-site-packages "$env_dir"
+        fi
+        stage installing
+        echo 'Downloading the iPhone backend from PyPI.'
+        if ! "$backend" -I -m pip --isolated --disable-pip-version-check --no-input \
+            --cache-dir "$cache/pip" install --index-url https://pypi.org/simple \
+            --timeout 25 --retries 3 --prefer-binary "pymobiledevice3==$version" >/dev/null 2>&1; then
+            echo 'Installation failed. Check the network and SD card space, then retry.' >&2
+            return 1
+        fi
+        stage verifying
+        verify
+    fi
+    stage ready
+    echo 'The iPhone backend is ready.'
+}
+
+case "${1-}" in
+    setup) setup ;;
+    ready) ready ;;
     mount)
         echo 'Connect only one unlocked iPhone. Developer image preparation may download files.'
-        if [ ! -x "$env_dir/bin/pymobiledevice3" ]; then
-            echo 'Run locationzero setup first.' >&2
+        if ! ready; then
+            echo 'Open Location Zero or run locationzero setup first.' >&2
             exit 1
         fi
-        exec "$python" -I "$app/mount.py"
+        exec "$backend" -I "$app/mount.py"
         ;;
     help|-h|--help)
-        echo 'Usage: locationzero [setup|mount|help]'
-        echo 'Open the LCD app, install the USB backend, or mount developer services.'
+        echo 'Usage: locationzero [setup|ready|mount|help]'
+        echo 'Open the LCD app, prepare or check the iPhone backend, or mount developer services.'
         ;;
     *)
-        exec "$python" -Es "$app/applaunch.py" "$@"
+        if ready; then
+            export LOCATIONZERO_BACKEND=ready
+            exec "$backend" -Es "$app/applaunch.py" "$@"
+        fi
+        export LOCATIONZERO_BACKEND=missing
+        exec /usr/bin/python3 -Es "$app/applaunch.py" "$@"
         ;;
 esac
