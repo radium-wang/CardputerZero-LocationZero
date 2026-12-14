@@ -21,12 +21,15 @@ def _code(exc):
         return "dependency"
     # Keep discovery and the simulator importable without the optional USB stack.
     for cls in type(exc).__mro__:
+        if cls.__name__ == "PairingDialogResponsePendingError":
+            return "trust_pending"
         if cls.__name__ in {
             "PairingError",
             "NotTrustedError",
             "FatalPairingError",
             "NotPairedError",
             "PasscodeRequiredError",
+            "PasswordRequiredError",
         }:
             return "trust"
         if cls.__name__ in {
@@ -91,7 +94,10 @@ class _USB:
             if pair and not phone.paired:
                 # Check the product before presenting a trust dialog on a USB device.
                 _check_iphone(phone)
-                await phone.pair(timeout=25)
+                # A repeated Pair can dismiss the iPhone's passcode sheet. Send
+                # once, then let the user finish on the phone. The next explicit
+                # Connect checks for an existing pairing before requesting one.
+                await phone.pair(timeout=0)
                 if not await phone.validate_pairing():
                     raise _Refused("trust")
             if not phone.paired:

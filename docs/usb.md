@@ -6,7 +6,7 @@
 
 1. 安装后在 APPLaunch 打开 Location Zero 并保持联网。首页自动准备通信环境，失败时按 Enter 重试。详见[安装步骤](install.md)。
 2. 按 [M5Stack 使用指南](https://docs.m5stack.com/zh_CN/compute/cardputerzero/usage) 将 USB Switch 拨到 **Host**。用左侧 USB-A 或主机侧 USB-C 数据口连接一部已解锁的 iPhone。右侧 USB-C2 可给 Zero 供电。之前用过 ADB 或手柄桥接的设备还需确认 Linux 已恢复 USB 主机模式。
-3. 在首页连接手机。iPhone 弹出提示后，选择信任并在手机上输入密码。若超时，请解锁后重试。开启「设置 → 隐私与安全性 → 开发者模式」，按 iPhone 提示重启并确认。若开关尚未出现，可先试一次下步命令，或参考 [Apple 开发者模式说明](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)。
+3. 插线后如果 iPhone 弹出提示，先选择「信任」并在手机上输入密码，然后在首页按 Enter 连接。若按键后才弹出提示，请在手机上完成验证后再按一次 Enter。每次按键至多发出一次配对请求，应用等待期间只检查 USB 设备是否还在。开启「设置 → 隐私与安全性 → 开发者模式」，按 iPhone 提示重启并确认。若开关尚未出现，可先试一次下步命令，或参考 [Apple 开发者模式说明](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)。
 4. 退出应用，在同一账户下运行 `locationzero mount`。首次挂载开发者镜像可能需要联网下载和个性化签名。手机重启或系统更新后若模拟失败，重新执行这一步。
 5. 打开 Location Zero，连接手机并选择预设点。在 iPhone 地图中检查定位变化。模拟时保持应用打开、数据线连接。
 

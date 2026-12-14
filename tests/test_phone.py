@@ -190,7 +190,7 @@ class PhoneTests(unittest.TestCase):
             with self.assertRaisesRegex(_Refused, "trust"):
                 async with adapter.client(("local", 3), pair=True):
                     self.fail("Invalid pairing accepted")
-            phone.pair.assert_awaited_once_with(timeout=25)
+            phone.pair.assert_awaited_once_with(timeout=0)
 
         listing = SimpleNamespace(list_devices=AsyncMock(return_value=[wifi, usb]))
         lockdown = SimpleNamespace(create_using_usbmux=AsyncMock(side_effect=lambda **kw: create()))
@@ -206,6 +206,39 @@ class PhoneTests(unittest.TestCase):
         lockdown.create_using_usbmux.assert_awaited_with(
             serial="local", connection_type="USB", autopair=False
         )
+
+    def test_wait_for_passcode_without_another_pair_request(self):
+        class PairingDialogResponsePendingError(Exception):
+            pass
+
+        device = self.usb.phone
+        mux = SimpleNamespace(is_usb=True, devid=7, matches_udid=lambda s: s == "private")
+        device.service = SimpleNamespace(mux_device=mux)
+        device.paired = False
+        device.udid = "private"
+        device.pair = AsyncMock(side_effect=PairingDialogResponsePendingError)
+        device.validate_pairing = AsyncMock()
+
+        @asynccontextmanager
+        async def create(**kwargs):
+            self.assertFalse(kwargs["autopair"])
+            yield device
+
+        lockdown = SimpleNamespace(create_using_usbmux=AsyncMock(side_effect=create))
+        adapter = _USB()
+        adapter.devices = self.usb.devices
+        session = Phone(adapter)
+        self.addCleanup(session.close)
+        with patch.dict(sys.modules, {"pymobiledevice3.lockdown": lockdown}):
+            self.assertEqual(session.connect()["error"], "trust_pending")
+            for _ in range(3):
+                self.assertFalse(session.status()["connected"])
+            self.assertEqual(lockdown.create_using_usbmux.await_count, 1)
+            device.validate_pairing.assert_not_awaited()
+            # usbmuxd completed pairing while the user was entering the passcode.
+            device.paired = True
+            self.assertTrue(session.connect()["connected"])
+            device.pair.assert_awaited_once_with(timeout=0)
 
     def test_real_adapter_tunnel_lifecycle(self):
         closed = []

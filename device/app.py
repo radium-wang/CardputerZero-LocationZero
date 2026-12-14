@@ -17,6 +17,7 @@ MESSAGES = {
     "multiple": ("请只连接一部手机", "Connect only one iPhone"),
     "changed": ("手机已更换，请重新连接", "Phone changed. Connect again"),
     "trust": ("请解锁手机并选择「信任」", "Unlock iPhone and tap Trust"),
+    "trust_pending": ("请在手机上完成信任后按回车", "Finish pairing on iPhone, then press Enter"),
     "developer": ("检查开发者模式和开发者镜像", "Check Developer Mode and DDI"),
     "unsupported": ("需使用 iOS 17.4 或更高版本", "Requires iOS 17.4 or later"),
     "dependency": ("通信组件未就绪，请重新打开应用", "Reopen the app to prepare USB"),
@@ -94,6 +95,13 @@ class App:
         if state["location"] is None:
             self.active = None
         if operation == "status":
+            if self.note in ("trust", "trust_pending") and state["error"] in (
+                "no_device",
+                "disconnected",
+                "changed",
+                "multiple",
+            ):
+                self.note = "disconnected" if state["error"] == "no_device" else state["error"]
             if not state["connected"] and self.dialog in ("clear", "unpair"):
                 self.dialog = None
                 self.note = "disconnected"

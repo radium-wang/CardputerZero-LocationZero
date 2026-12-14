@@ -148,6 +148,16 @@ class Navigation(unittest.TestCase):
             self.assertEqual(a.state["location"], (lat, lon))
             self.assertEqual(a.tab, 0)
 
+    def test_wait_for_iphone_and_detect_unplug(self):
+        a = App()
+        a.result("connect", dict(EMPTY, error="trust_pending"))
+        a.result("status", dict(EMPTY, detected=True))
+        self.assertEqual(a.note, "trust_pending")
+        self.assertIsNone(a.request)
+        a.result("status", dict(EMPTY, error="no_device"))
+        self.assertEqual(a.note, "disconnected")
+        self.assertIsNone(a.request)
+
     def test_background_status(self):
         a = App()
         phone = Mock()
