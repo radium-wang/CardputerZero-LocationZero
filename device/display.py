@@ -146,6 +146,8 @@ class Screen:
             tr("选择", "Select"),
         )[a.tab]
         labels = ["◂", "", "", action, "", tr("页签", "Tabs"), "▸"]
+        if a.can_stop:
+            labels[2] = tr("停止模拟", "Stop")
         if a.tab == 1 and a.place >= 0:
             labels[1:3] = [tr("新建", "New"), tr("编辑", "Edit")]
             if not a.read_only:
@@ -200,14 +202,19 @@ class Screen:
             self.text(87, 43, s["model"], size=18, limit=208)
             self.text(87, 64, "iOS " + s["ios"] + "  ·  USB", self.sub)
             loc = s["location"]
-            if loc is not None:
+            if a.busy == "clear":
+                self.text(87, 91, tr(*MESSAGES["clear"]), self.key)
+            elif a.note == "cleared":
+                self.text(87, 91, tr("已请求停止模拟", "Stop request sent"), self.key)
+                self.text(87, 111, tr("若未恢复，请重启手机", "Restart iPhone if needed"))
+            elif loc is not None:
                 point = a.active
                 name = point[a.en] if point else tr("自定坐标", "Custom")
                 self.text(87, 91, tr("模拟 · ", "Sim · ") + name, self.key, limit=206)
                 self.text(87, 111, f"{coordinate(loc[0])}, {coordinate(loc[1])}")
             else:
                 self.text(87, 91, tr("当前定位", "Location"), self.key)
-                self.text(87, 111, tr("本次尚未模拟", "No simulation in this session"))
+                self.text(87, 111, tr("当前未模拟", "No active simulation"))
         else:
             detected = not s["error"] and s.get("detected")
             self.text(87, 45, tr("连接 iPhone", "Connect iPhone"), size=18)
@@ -396,6 +403,8 @@ class Screen:
         else:
             (self.home, self.places, self.map_page, self.settings)[a.tab]()
         notice = a.busy or a.note
+        if a.tab == 0 and a.state["connected"] and notice in ("clear", "cleared"):
+            notice = ""  # Home shows stop progress in place of the simulated coordinates.
         if not notice and not a.tab and a.state["error"] in ("dependency", "multiple"):
             notice = a.state["error"]
         if notice:

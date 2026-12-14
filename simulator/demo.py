@@ -70,6 +70,17 @@ def delete_gallery():
     out.resize((1304, 340), Image.Resampling.NEAREST).save(ROOT / "docs" / "delete.png")
 
 
+def stop_gallery():
+    a = Demo()
+    for key in ("enter", "enter", "enter"):
+        a.key(key)
+    out = Image.new("RGB", (652, 170), "#111519")
+    out.paste(Screen(a).draw(), (0, 0))
+    a.key("5")
+    out.paste(Screen(a).draw(), (332, 0))
+    out.resize((1304, 340), Image.Resampling.NEAREST).save(ROOT / "docs" / "stop.png")
+
+
 def send(app, width):
     data = pack(Screen(app).draw(width))
     sys.stdout.buffer.write(struct.pack("<I", len(data)) + data)
@@ -82,6 +93,7 @@ if __name__ == "__main__":
         gallery(True)
         editor_gallery()
         delete_gallery()
+        stop_gallery()
     else:
         app = Demo()
         width = 0
@@ -93,7 +105,11 @@ if __name__ == "__main__":
             if os.getenv("LZ_TEST"):
                 if key == "6" and dialog == "delete":
                     assert app.dialog == "delete" and app.active in app.places
-                if key == "5":
+                if key == "5" and app.tab == 0:
+                    assert app.note == "cleared" and app.state["connected"]
+                    assert app.active is None and app.state["location"] is None
+                    print("Verified home stop and retained connection", file=sys.stderr)
+                elif key == "5":
                     assert app.editor is not None and app.editor.index == 1
                     assert app.places[1] == ["wasd 1", "wasd 1", -31.8, 120.9]
                 if key == "7":

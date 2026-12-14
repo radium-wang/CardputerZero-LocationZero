@@ -27,13 +27,13 @@ MESSAGES = {
     "invalid": ("坐标无效", "Invalid coordinates"),
     "clear_first": ("请先清除模拟定位", "Clear the simulation first"),
     "connect_first": ("请先在首页连接手机", "Connect on the Home tab first"),
-    "cleared": ("已请求清除，若未恢复请重启手机", "Clear sent. Restart iPhone if needed"),
+    "cleared": ("已请求停止模拟，若未恢复请重启手机", "Stop sent. Restart iPhone if needed"),
     "forgot": ("已取消配对，下次连接需重新信任", "Forgot iPhone. Trust again to connect"),
     "delete_failed": ("删除失败，地点已保留", "Could not delete. Point kept"),
     "save_failed": ("未能保存语言设置", "Could not save the language"),
     "connect": ("请解锁手机，按提示选择「信任」", "Unlock iPhone and tap Trust if asked"),
     "set_location": ("正在设置模拟定位…", "Setting location…"),
-    "clear": ("正在清除模拟定位…", "Clearing location…"),
+    "clear": ("正在停止模拟…", "Stopping simulation…"),
     "unpair": ("正在取消手机配对…", "Forgetting iPhone…"),
 }
 EMPTY = {"connected": False, "model": "", "ios": "", "location": None, "error": ""}
@@ -76,6 +76,15 @@ class App:
 
     def tr(self, zh, en):
         return en if self.en else zh
+
+    @property
+    def can_stop(self):
+        return (
+            self.tab == 0
+            and not self.setup
+            and self.state["connected"]
+            and self.state["location"] is not None
+        )
 
     def toggle_language(self):
         self.en = not self.en
@@ -261,6 +270,8 @@ class App:
                 self.drawer = None
             elif key in ("up", "down", "left", "right", "prev", "next"):
                 self.switch(self.tab + step)
+        elif key == "5" and self.can_stop:
+            self.schedule("clear")
         elif self.tab == 1 and key == "4":
             self.edit(None)
         elif self.tab == 1 and key == "5" and self.place >= 0:

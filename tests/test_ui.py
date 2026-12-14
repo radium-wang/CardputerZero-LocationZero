@@ -90,6 +90,36 @@ class Navigation(unittest.TestCase):
             b.key(other)
             self.assertEqual(vars(a), vars(b))
 
+    def test_home_stop_with_physical_five(self):
+        a = App()
+        a.result("set_location", dict(EMPTY, connected=True, location=tuple(PLACES[0][2:])))
+        controls = Input(a)
+        controls.event(6, 1, 0)  # Linux KEY_5
+        controls.event(6, 0, 0)
+        self.assertEqual(a.request, ("clear", ()))
+        self.assertEqual(a.busy, "clear")
+        self.assertIsNotNone(a.active)
+        a.result("clear", dict(EMPTY, connected=True))
+        self.assertEqual(a.note, "cleared")
+        self.assertIsNone(a.active)
+        self.assertTrue(a.state["connected"])
+        self.assertEqual(a.places, PLACES)
+        self.assertEqual(a.tab, 0)
+
+    def test_home_stop_requires_active_simulation_and_idle_home(self):
+        a = App()
+        for connected in (False, True):
+            a.state = dict(EMPTY, connected=connected)
+            a.key("5")
+            self.assertIsNone(a.request)
+        a.state["location"] = (0.0, 0.0)
+        play(a, "tab", "5")
+        self.assertIsNone(a.request)
+        a.key("esc")
+        a.busy = "set_location"
+        a.key("5")
+        self.assertIsNone(a.request)
+
     def test_drawer_and_back(self):
         a = play(Demo(), "9", "tab", "down")
         self.assertEqual(a.tab, 2)
@@ -178,6 +208,23 @@ class Navigation(unittest.TestCase):
 
 
 class Display(unittest.TestCase):
+    def test_stop_shortcut_only_while_simulating(self):
+        def slot(app):
+            x = CENTERS[2]
+            return Screen(app).draw().crop((x - 27, 144, x + 28, 170))
+
+        for en in (False, True):
+            a = play(Demo(), "enter")
+            a.en = en
+            idle = slot(a)
+            self.assertEqual(len(idle.getcolors()), 1)
+            play(a, "enter", "enter")
+            active = slot(a)
+            for top, bottom in ((0, 13), (13, 26)):  # label and key number
+                self.assertGreater(len(active.crop((0, top, 55, bottom)).getcolors()), 1)
+            a.key("5")
+            self.assertIsNone(ImageChops.difference(idle, slot(a)).getbbox())
+
     def test_delete_modal_centered_over_dimmed_original(self):
         for en in (False, True):
             a = play(App(), "right", "down", "down", "down")

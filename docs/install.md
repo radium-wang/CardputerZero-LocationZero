@@ -4,11 +4,11 @@
 
 ## 安装软件
 
-将 `locationzero_0.1.0-5_arm64.deb` 复制到 Zero，切换到所在目录。确认第一条命令显示 `arm64` 后继续。
+将 `locationzero_0.1.0-6_arm64.deb` 复制到 Zero，切换到所在目录。确认第一条命令显示 `arm64` 后继续。
 
 ```sh
 dpkg --print-architecture
-sudo apt install ./locationzero_0.1.0-5_arm64.deb
+sudo apt install ./locationzero_0.1.0-6_arm64.deb
 ```
 
 只有安装系统软件这一步需要管理员权限。APT 根据需要安装 Python、[venv](https://packages.debian.org/trixie/python3-venv)、[Pillow](https://packages.debian.org/trixie/python3-pil)、[usbmuxd](https://packages.debian.org/trixie/usbmuxd) 等依赖。包本身没有安装脚本，不会在安装时执行 pip 或设置开机自启。

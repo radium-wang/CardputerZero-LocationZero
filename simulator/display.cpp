@@ -150,7 +150,7 @@ void tick(lv_timer_t *timer) {
         SDLK_1, SDLK_2, SDLK_0, SDLK_PERIOD, SDLK_9, SDLK_RETURN,
         SDLK_5, SDLK_ESCAPE, SDLK_DOWN, SDLK_UP, SDLK_6,
         SDLK_9, SDLK_7, SDLK_ESCAPE, SDLK_7, SDLK_RIGHT, SDLK_6, SDLK_RETURN,
-        SDLK_9, SDLK_9, SDLK_UP, SDLK_6, SDLK_ESCAPE
+        SDLK_9, SDLK_9, SDLK_UP, SDLK_6, SDLK_ESCAPE, SDLK_5
     };
     static size_t sent = 0;
     static Uint32 started = SDL_GetTicks();
