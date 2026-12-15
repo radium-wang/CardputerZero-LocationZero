@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "device"))
 from app import App
 from display import Screen, pack
-from setup_backend import CLI, UNIT, Setup
+from setup_backend import CLI, Setup
 
 
 class FirstRun(unittest.TestCase):
@@ -24,7 +24,16 @@ class FirstRun(unittest.TestCase):
 
     def test_download_once_then_enter_verified_environment(self):
         self.assertTrue(self.setup.update(0))
-        self.assertEqual(self.popen.call_args.args[0], ["systemctl", "--user", "start", UNIT])
+        command = self.popen.call_args.args[0]
+        self.assertEqual(command[:2], ["/usr/bin/systemd-run", "--user"])
+        self.assertEqual(command[-2:], [CLI, "setup"])
+        self.assertIn("--collect", command)
+        self.assertNotIn("--no-block", command)
+        # Preserve the safety limits of the original standalone unit.
+        reference = Path(__file__).resolve().parents[1] / "packaging/locationzero-setup.service"
+        for line in reference.read_text().split("[Service]")[1].splitlines():
+            if line and not line.startswith("ExecStart="):
+                self.assertIn(f"--property={line}", command)
         for n, stage in enumerate(["preparing", "installing", "verifying"], 1):
             self.setup.state.read_text.return_value = stage
             self.setup.update(n)

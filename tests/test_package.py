@@ -71,21 +71,12 @@ class PackageTest(unittest.TestCase):
             if source.suffix in {".py", ".png", ".ttf", ".json", ".txt", ".md"}:
                 self.assertEqual(installed[app + source.name][0], source.read_bytes())
         self.assertEqual(installed[app + "mount.py"][0], (PACK / "mount.py").read_bytes())
-        unit = "usr/lib/systemd/user/locationzero-setup.service"
         self.assertTrue(manifest["store"]["permissions"]["background_service"])
         self.assertTrue(manifest["store"]["permissions"]["network"])
-        self.assertEqual(
-            installed[unit], ((PACK / "locationzero-setup.service").read_bytes(), 0o644)
-        )
-        service = installed[unit][0].decode().splitlines()
-        self.assertIn("Type=oneshot", service)
-        self.assertIn("ExecStart=/usr/bin/locationzero setup", service)
-        self.assertNotIn("[Install]", service)
-        self.assertNotIn("RemainAfterExit=yes", service)
         for key in installed:
             self.assertTrue(
                 key.startswith((app, menu, "usr/share/doc/locationzero/"))
-                or key in ("usr/bin/locationzero", unit),
+                or key == "usr/bin/locationzero",
                 key,
             )
         desktop = installed[menu + "applications/locationzero.desktop"][0].decode().splitlines()
@@ -95,6 +86,12 @@ class PackageTest(unittest.TestCase):
         icon = installed[menu + "share/images/locationzero.png"][0]
         self.assertEqual(icon, (ROOT / manifest["store"]["icon"]).read_bytes())
         self.assertEqual(struct.unpack_from(">II", icon, 16), (256, 256))
+        screenshots = manifest["store"]["screenshots"]
+        self.assertTrue(1 <= len(screenshots) <= 6)
+        for path in screenshots:
+            image = (ROOT / path).read_bytes()
+            self.assertEqual(image[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack_from(">II", image, 16), (320, 170))
 
     def test_setup_script(self):
         # Stub the downloaded runtime, file writes and lock. The real setup

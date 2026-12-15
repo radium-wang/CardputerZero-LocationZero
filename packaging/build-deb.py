@@ -63,8 +63,6 @@ def payload():
 
     yield "usr/lib/locationzero/mount.py", (PACKAGE / "mount.py").read_bytes(), 0o644
     yield "usr/bin/locationzero", (PACKAGE / "locationzero").read_bytes(), 0o755
-    service = "locationzero-setup.service"
-    yield f"usr/lib/systemd/user/{service}", (PACKAGE / service).read_bytes(), 0o644
     menu = "usr/share/APPLaunch"
     desktop = (PACKAGE / "locationzero.desktop").read_bytes()
     yield f"{menu}/applications/locationzero.desktop", desktop, 0o644

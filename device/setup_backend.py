@@ -5,7 +5,6 @@ import subprocess
 from pathlib import Path
 
 CLI = "/usr/bin/locationzero"
-UNIT = "locationzero-setup.service"
 STAGES = {"preparing", "installing", "verifying"}
 
 
@@ -18,10 +17,23 @@ class Setup:
         app.setup = "start"
 
     def start(self):
-        # systemctl waits for the oneshot. Poll only the client, not the LCD
-        # thread. systemd coalesces simultaneous starts and owns the installer.
+        # A transient user unit needs no system-wide unit file. Type=oneshot
+        # keeps the client waiting for the install result. The CLI's flock
+        # serializes concurrent launches, including manual retries.
         self.job = subprocess.Popen(
-            ["systemctl", "--user", "start", UNIT],
+            [
+                "/usr/bin/systemd-run",
+                "--user",
+                "--quiet",
+                "--collect",
+                "--property=Type=oneshot",
+                "--property=TimeoutStartSec=45min",
+                "--property=Nice=10",
+                "--property=NoNewPrivileges=yes",
+                "--property=UMask=0077",
+                CLI,
+                "setup",
+            ],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

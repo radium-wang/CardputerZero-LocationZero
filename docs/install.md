@@ -4,16 +4,16 @@
 
 ## 安装软件
 
-将 `locationzero_0.1.0-6_arm64.deb` 复制到 Zero，切换到所在目录。确认第一条命令显示 `arm64` 后继续。
+将 `locationzero_0.1.0-8_arm64.deb` 复制到 Zero，切换到所在目录。确认第一条命令显示 `arm64` 后继续。
 
 ```sh
 dpkg --print-architecture
-sudo apt install ./locationzero_0.1.0-6_arm64.deb
+sudo apt install ./locationzero_0.1.0-8_arm64.deb
 ```
 
 只有安装系统软件这一步需要管理员权限。APT 根据需要安装 Python、[venv](https://packages.debian.org/trixie/python3-venv)、[Pillow](https://packages.debian.org/trixie/python3-pil)、[usbmuxd](https://packages.debian.org/trixie/usbmuxd) 等依赖。包本身没有安装脚本，不会在安装时执行 pip 或设置开机自启。
 
-在 APPLaunch 打开 Location Zero。首次打开时，应用通过当前用户的 `locationzero-setup.service` 从 PyPI 下载并验证 [pymobiledevice3 11.77.0](https://pypi.org/project/pymobiledevice3/11.77.0/) 及依赖。准备期间可以切到选点页，编辑点位或退出应用。服务在用户会话中继续工作，重复打开不会重复安装。准备好后回到首页即可连接手机。
+在 APPLaunch 打开 Location Zero。首次打开时，应用通过 `systemd-run --user` 临时启动后台任务，从 PyPI 下载并验证 [pymobiledevice3 11.77.0](https://pypi.org/project/pymobiledevice3/11.77.0/) 及依赖。准备期间可以切到选点页，编辑点位或退出应用。任务在用户会话中继续工作，重复打开不会重复安装。准备好后回到首页即可连接手机。
 
 安装失败时，请检查网络和存储空间，在首页按 Enter 重试。通信环境安装在 `~/.local/share/locationzero/venv`，不修改系统 Python。升级时复用已验证的环境。排查问题时可用同一普通账户执行 `locationzero ready` 检查状态，或用 `locationzero setup` 手动重试。卸载软件包时保留用户目录中的环境、设置和缓存。
 

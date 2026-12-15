@@ -1,14 +1,24 @@
 {
   "package_name": "locationzero",
-  "version": "0.1.0-6",
+  "version": "0.1.0-8",
   "app_name": "Location Zero",
   "bin_name": "locationzero",
   "description": "USB iPhone location simulator for Cardputer Zero",
   "store": {
-    "summary": "Connect an iPhone over USB and test preset locations on Cardputer Zero.",
-    "description": "Name, edit and reorder saved locations on the 320 × 170 LCD. Clear the simulation or forget the connected phone in Settings. The map page is a placeholder. The first launch downloads and verifies the USB backend in the background. Initial setup and developer image preparation require network access.",
-    "categories": ["System Tools", "Hardware & IoT"],
+    "summary": "Test iPhone apps at saved locations over USB with Cardputer Zero.",
+    "description": "Connect one unlocked iPhone over USB to test location-aware apps. Create and edit coordinates, apply a preset and press 5 on Home to stop the simulation. The display shows the last simulated coordinates. Map picking is not available. Requires iOS 17.4 or later, a trusted USB connection and Developer Mode. First launch downloads pymobiledevice3 and its dependencies from PyPI in a temporary user service. Run locationzero mount in a terminal to prepare the developer image. Initial setup requires network access.",
+    "categories": ["Development", "System Tools"],
+    "source_repo": "https://github.com/radium-wang/CardputerZero-LocationZero",
+    "screenshots": [
+      "packaging/screenshots/home.png",
+      "packaging/screenshots/places.png",
+      "packaging/screenshots/editor.png",
+      "packaging/screenshots/delete.png",
+      "packaging/screenshots/settings.png"
+    ],
     "icon": "device/icon.png",
+    "license": "MIT",
+    "share_code": "LOCZ",
     "author": { "github": "radium-wang", "display_name": "Radium Wang" },
     "permissions": {
       "camera": false,
@@ -22,7 +32,8 @@
     "locales": {
       "zh-CN": {
         "title": "Location Zero",
-        "summary": "通过 USB 连接 iPhone，新建、编辑和应用预设地点。首次打开时在后台下载通信组件。"
+        "summary": "通过 USB 连接 iPhone，使用预设坐标测试应用的定位功能。",
+        "description": "可离线新建、编辑和排序地点。连接 iPhone 后可应用预设，首页按 5 停止模拟。首页显示本次模拟坐标，暂不支持地图选点。需要 iOS 17.4 或更高版本，在手机上确认信任并启用开发者模式。首次打开会联网从 PyPI 下载通信组件，开发者镜像需在终端运行 locationzero mount 准备。"
       }
     }
   }
